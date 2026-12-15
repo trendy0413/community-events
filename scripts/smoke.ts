@@ -5,7 +5,10 @@
 import { loadSeedData } from '../src/db/seed.js';
 
 const base = (process.env.SMOKE_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
-const people = loadSeedData().people;
+const seed = loadSeedData();
+const people = seed.people;
+// The proof page's stores start empty; each proof run adds its own product.
+const seededStores = new Set(seed.stores.map((store) => store.id));
 const idOf = (email: string) => {
   const person = people.find((p) => p.email === email);
   if (!person) throw new Error(`smoke: seed file has no ${email}`);
@@ -54,12 +57,13 @@ for (const store of nearby) {
   const catalog = await get(`/v1/stores/${store.id}/products?limit=50`, CONTRACTOR);
   const orders = await get(`/v1/stores/${store.id}/orders?limit=50`, ADMIN);
   const products = (catalog.body as { products?: unknown[] }).products?.length ?? 0;
-  if (catalog.status !== 200 || products === 0 || orders.status !== 200) {
+  const needsProducts = seededStores.has(store.id);
+  if (catalog.status !== 200 || (needsProducts && products === 0) || orders.status !== 200) {
     broken++;
     console.log(`FAIL ${store.name}: catalog ${catalog.status} with ${products} products, orders ${orders.status}`);
   }
 }
-check(broken === 0, `every store has a catalog and its orders answer (${nearby.length} stores)`);
+check(broken === 0, `every store's catalog and orders answer, and seeded stores have products (${nearby.length} stores)`);
 
 if (problems.length > 0) {
   console.error(`\n${problems.length} check(s) failed at ${base}`);
