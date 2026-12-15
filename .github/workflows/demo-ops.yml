@@ -28,9 +28,13 @@ jobs:
       - run: npm ci
       - name: Check the live demo after a day of visitors
         run: npm run smoke
+      # The reset runs even when the first check failed: a broken demo is
+      # what the reset repairs. The failed check still marks the run red.
       - name: Reset the demo data
+        if: ${{ !cancelled() }}
         run: npm run demo:reset
         env:
           DATABASE_URL_UNPOOLED: ${{ secrets.DEMO_DATABASE_URL_UNPOOLED }}
       - name: Check it again
+        if: ${{ !cancelled() }}
         run: npm run smoke
