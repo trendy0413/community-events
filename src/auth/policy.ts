@@ -1,7 +1,7 @@
 import type { Role } from '../db/schema.js';
 import { DomainError } from '../http/errors.js';
 
-// Who may do what (SPEC section 4, and section 14 for the supply flow). Every
+// Who may do what (SPEC section 4). Every
 // /v1 route except /v1/health calls authorize() with one of these actions
 // before it reads or changes anything the actor may not see. Owner checks
 // first read the owner from the database, never from the request.
@@ -15,23 +15,16 @@ export interface Actor {
 
 export type Action =
   | 'me:read'
-  | 'event:read'
-  | 'event:list-past'
-  | 'event:create'
-  | 'event:update'
-  | 'event:list-registrations'
-  | 'registration:self'
-  | 'registration:list-own'
   | 'user:list'
-  | 'slot:read'
-  | 'slot:create'
-  | 'slot:list-orders'
+  | 'store:read'
+  | 'store:manage'
+  | 'store:list-orders'
   | 'order:own'
   | 'job:work';
 
-/** The event or slot an action is about, when the answer depends on who owns it. */
+/** The store an action is about, when the answer depends on who runs it. */
 export interface OwnedResource {
-  /** The event's organizer, or the slot's supplier. */
+  /** The store's supplier. */
   ownerId: string;
 }
 
@@ -41,26 +34,13 @@ export function can(actor: Actor, action: Action, resource?: OwnedResource): boo
 
   switch (action) {
     case 'me:read':
-    case 'event:read':
+    case 'store:read':
       return true;
-    case 'event:list-past':
-      return has('admin');
-    case 'event:create':
-      return has('organizer');
-    case 'event:update':
-      return has('organizer') && owns;
-    case 'event:list-registrations':
-      return has('admin') || (has('organizer') && owns);
-    case 'registration:self':
-    case 'registration:list-own':
-      return has('attendee');
     case 'user:list':
       return has('admin');
-    case 'slot:read':
-      return true;
-    case 'slot:create':
-      return has('supplier');
-    case 'slot:list-orders':
+    case 'store:manage':
+      return has('supplier') && owns;
+    case 'store:list-orders':
       return has('admin') || (has('supplier') && owns);
     case 'order:own':
       return has('contractor');

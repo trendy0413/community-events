@@ -4,7 +4,7 @@ import { type DemoPerson, findPerson, personas } from './demo/people';
 // The person the visitor picked. It only sets the X-Dev-User-Id header on
 // API calls (W2). Kept outside React, so the API client can read it too.
 
-const STORAGE_KEY = 'community-events.person';
+const STORAGE_KEY = 'jobsite-delivery.person';
 const listeners = new Set<() => void>();
 let currentId: string | null = readStored();
 

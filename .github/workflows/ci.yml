@@ -67,7 +67,7 @@ jobs:
       - run: npm run seed
       - run: npm test
 
-  # The one-command run (SPEC section 15): `docker compose up --build` on a
+  # The one-command run (SPEC section 14): `docker compose up --build` on a
   # fresh clone, then the same outside checks as the live demo, through the
   # web client's port.
   compose:

@@ -21,7 +21,7 @@ async function appWithTestRoutes(): Promise<App> {
   app.post('/v1/test/validate', { schema: { body: z.object({ capacity: z.number().int().min(1) }) } }, () => ({ ok: true }));
   app.put('/v1/test/no-body', () => ({ ok: true }));
   app.get('/v1/test/full', () => {
-    throw new DomainError('EVENT_FULL', 'All 10 seats are taken.');
+    throw new DomainError('OUT_OF_STOCK', 'Only 2 boxes of Drywall screws left.');
   });
   app.get('/v1/test/boom', () => {
     throw new Error('secret internal detail');
@@ -105,7 +105,7 @@ describe('HTTP contract', () => {
   });
 
   it('maps a malformed URL to VALIDATION_FAILED, not the framework default', async () => {
-    const res = await (await appWithTestRoutes()).inject({ method: 'GET', url: '/v1/events/%zz' });
+    const res = await (await appWithTestRoutes()).inject({ method: 'GET', url: '/v1/stores/%zz' });
 
     expect(res.statusCode).toBe(400);
     expect(res.headers['content-type']).toMatch(PROBLEM_JSON);
@@ -121,8 +121,8 @@ describe('HTTP contract', () => {
       type: 'about:blank',
       title: 'Conflict',
       status: 409,
-      code: 'EVENT_FULL',
-      detail: 'All 10 seats are taken.',
+      code: 'OUT_OF_STOCK',
+      detail: 'Only 2 boxes of Drywall screws left.',
     });
   });
 

@@ -1,18 +1,21 @@
 // Checks a running deployment from the outside: health, the read API, the
-// docs, and that every event's stored count equals its active registrations
-// (read as the admin). Run it against the live demo (SMOKE_URL) or a local
+// docs, and that every store's catalog and orders answer (read as a
+// contractor and as the admin). Run it against the live demo (SMOKE_URL) or a local
 // server. Exits 1 on any problem.
 import { loadSeedData } from '../src/db/seed.js';
 
 const base = (process.env.SMOKE_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
-const people = loadSeedData().people;
+const seed = loadSeedData();
+const people = seed.people;
+// The proof page's stores start empty; each proof run adds its own product.
+const seededStores = new Set(seed.stores.map((store) => store.id));
 const idOf = (email: string) => {
   const person = people.find((p) => p.email === email);
   if (!person) throw new Error(`smoke: seed file has no ${email}`);
   return person.id;
 };
 const ADMIN = idOf('ada@example.com');
-const ATTENDEE = idOf('ana@example.com');
+const CONTRACTOR = idOf('carla@example.com');
 
 const problems: string[] = [];
 const check = (ok: boolean, message: string) => {
@@ -26,10 +29,9 @@ async function get(path: string, as?: string): Promise<{ status: number; body: u
   return { status: response.status, type, body: type.includes('json') ? await response.json() : await response.text() };
 }
 
-interface EventView {
+interface StoreView {
   id: string;
-  title: string;
-  registeredCount: number;
+  name: string;
 }
 
 // A database that scales to zero can take a few seconds to wake.
@@ -40,27 +42,28 @@ for (let attempt = 1; health.status !== 200 && attempt < 5; attempt++) {
 }
 check(health.status === 200, `health answers 200 (got ${health.status})`);
 
-const events = await get('/v1/events?limit=50', ATTENDEE);
-const upcoming = (events.body as { events?: EventView[] }).events ?? [];
-check(events.status === 200 && upcoming.length > 0, `an attendee sees upcoming events (${upcoming.length})`);
+// The middle of the seeded Phoenix area.
+const stores = await get('/v1/stores?lat=33.45&lng=-112.07&limit=50', CONTRACTOR);
+const nearby = (stores.body as { stores?: StoreView[] }).stores ?? [];
+check(stores.status === 200 && nearby.length > 0, `a contractor sees stores near a jobsite (${nearby.length})`);
 
 const docs = await get('/docs');
 check(docs.status === 200 && docs.type.includes('html'), 'Swagger UI answers at /docs');
 const contract = await get('/openapi.json');
 check(contract.status === 200 && (contract.body as { openapi?: string }).openapi === '3.1.0', 'the contract answers');
 
-const past = await get('/v1/events?scope=past&limit=50', ADMIN);
-const all = [...upcoming, ...((past.body as { events?: EventView[] }).events ?? [])];
-let drift = 0;
-for (const event of all) {
-  const list = await get(`/v1/events/${event.id}/registrations`, ADMIN);
-  const rows = (list.body as { registrations?: unknown[] }).registrations?.length ?? -1;
-  if (list.status !== 200 || rows !== event.registeredCount) {
-    drift++;
-    console.log(`FAIL ${event.title}: count ${event.registeredCount}, active rows ${rows} (status ${list.status})`);
+let broken = 0;
+for (const store of nearby) {
+  const catalog = await get(`/v1/stores/${store.id}/products?limit=50`, CONTRACTOR);
+  const orders = await get(`/v1/stores/${store.id}/orders?limit=50`, ADMIN);
+  const products = (catalog.body as { products?: unknown[] }).products?.length ?? 0;
+  const needsProducts = seededStores.has(store.id);
+  if (catalog.status !== 200 || (needsProducts && products === 0) || orders.status !== 200) {
+    broken++;
+    console.log(`FAIL ${store.name}: catalog ${catalog.status} with ${products} products, orders ${orders.status}`);
   }
 }
-check(drift === 0, `every event's count equals its active registrations (${all.length} events)`);
+check(broken === 0, `every store's catalog and orders answer, and seeded stores have products (${nearby.length} stores)`);
 
 if (problems.length > 0) {
   console.error(`\n${problems.length} check(s) failed at ${base}`);

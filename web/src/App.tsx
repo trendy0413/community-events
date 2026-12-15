@@ -4,22 +4,17 @@ import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { AppShell } from './components/AppShell';
 import { AdminPage } from './pages/AdminPage';
-import { EventPage } from './pages/EventPage';
-import { EventsPage } from './pages/EventsPage';
-import { MyRegistrationsPage } from './pages/MyRegistrationsPage';
+import { JobsPage } from './pages/delivery/JobsPage';
+import { MyOrdersPage } from './pages/delivery/MyOrdersPage';
+import { OrderPage } from './pages/delivery/OrderPage';
+import { StorePage } from './pages/delivery/StorePage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { OrganizerPage } from './pages/OrganizerPage';
 import { StartPage } from './pages/StartPage';
-import { JobsPage } from './pages/supply/JobsPage';
-import { MyOrdersPage } from './pages/supply/MyOrdersPage';
-import { SlotsPage } from './pages/supply/SlotsPage';
-import { SupplierPage } from './pages/supply/SupplierPage';
-import { SupplyLayout } from './pages/supply/SupplyLayout';
 import { ProofPage } from './proof/ProofPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    // Seat counts change while the page is open; refetch when the visitor comes back.
+    // Stock and order steps change while the page is open; refetch when the visitor comes back.
     queries: { staleTime: 5_000, refetchOnWindowFocus: true },
   },
 });
@@ -29,21 +24,11 @@ const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { path: '/', element: <StartPage /> },
-      { path: '/events', element: <EventsPage /> },
-      { path: '/events/:id', element: <EventPage /> },
-      { path: '/me/registrations', element: <MyRegistrationsPage /> },
-      { path: '/organizer', element: <OrganizerPage /> },
+      { path: '/order', element: <OrderPage /> },
+      { path: '/orders', element: <MyOrdersPage /> },
+      { path: '/store', element: <StorePage /> },
+      { path: '/jobs', element: <JobsPage /> },
       { path: '/admin', element: <AdminPage /> },
-      {
-        path: '/supply',
-        element: <SupplyLayout />,
-        children: [
-          { index: true, element: <SlotsPage /> },
-          { path: 'orders', element: <MyOrdersPage /> },
-          { path: 'supplier', element: <SupplierPage /> },
-          { path: 'jobs', element: <JobsPage /> },
-        ],
-      },
       { path: '/proof', element: <ProofPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

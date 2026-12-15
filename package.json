@@ -2,7 +2,7 @@
   "name": "community-events",
   "version": "0.1.0",
   "private": true,
-  "description": "Event registration API (Fastify + PostgreSQL) whose capacity rule holds under concurrent requests.",
+  "description": "On-demand jobsite supply delivery API (Fastify + PostgreSQL): stock and driver jobs stay correct under concurrent requests.",
   "type": "module",
   "engines": {
     "node": ">=24"

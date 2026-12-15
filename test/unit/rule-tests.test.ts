@@ -11,8 +11,8 @@ import {
 const SPEC = [
   '| ID | Rule | Source | Who is hurt | Test |',
   '|---|---|---|---|---|',
-  '| R1 | Seats never go above capacity. | brief | Attendees | `R1 rejects when full`, `R1 R3 mixed load keeps the count` |',
-  '| R3 | Cancel frees the seat. | brief | Attendees | `R3 cancel frees the seat` |',
+  '| R1 | Stock never goes below zero. | core | Crews | `R1 rejects when short`, `R1 R3 mixed load keeps the stock` |',
+  '| R3 | Cancel puts the stock back. | core | Crews | `R3 cancel puts the stock back` |',
   '| W1 | No business rules in the client. | Lint stops `web/` from importing `src/`. |',
 ].join('\n');
 
@@ -23,25 +23,25 @@ const call = (...parts: string[]): string => parts.join('');
 describe('rule-to-test check', () => {
   it('reads rule IDs and promised test titles from the SPEC tables', () => {
     expect(parseSpecRules(SPEC)).toEqual([
-      { id: 'R1', expectedTests: ['R1 rejects when full', 'R1 R3 mixed load keeps the count'] },
-      { id: 'R3', expectedTests: ['R3 cancel frees the seat'] },
+      { id: 'R1', expectedTests: ['R1 rejects when short', 'R1 R3 mixed load keeps the stock'] },
+      { id: 'R3', expectedTests: ['R3 cancel puts the stock back'] },
       { id: 'W1', expectedTests: [] },
     ]);
   });
 
   it('reads every rule ID a title starts with', () => {
-    expect(citedIds('R1 R3 mixed load keeps the count')).toEqual(['R1', 'R3']);
+    expect(citedIds('R1 R3 mixed load keeps the stock')).toEqual(['R1', 'R3']);
     expect(citedIds('database is reachable')).toEqual([]);
   });
 
   it('finds test titles in a test file', () => {
-    const source = [call('it', "('R1 rejects when full', () => {})"), call('test', '("plain test", () => {})')].join('\n');
-    expect(findTestTitles(source)).toEqual(['R1 rejects when full', 'plain test']);
+    const source = [call('it', "('R1 rejects when short', () => {})"), call('test', '("plain test", () => {})')].join('\n');
+    expect(findTestTitles(source)).toEqual(['R1 rejects when short', 'plain test']);
   });
 
   it('reads a title with an escaped apostrophe', () => {
-    const source = call('it', "('R5 organizer cannot change another organizer\\'s event', () => {})");
-    expect(findTestTitles(source)).toEqual(["R5 organizer cannot change another organizer's event"]);
+    const source = call('it', "('R6 supplier cannot change another supplier\\'s store', () => {})");
+    expect(findTestTitles(source)).toEqual(["R6 supplier cannot change another supplier's store"]);
   });
 
   it('ignores .test( calls on other objects', () => {
@@ -61,19 +61,19 @@ describe('rule-to-test check', () => {
   });
 
   it('flags a backend rule with no test, and a listed test that cites another rule', () => {
-    const untested = parseSpecRules('| R2 | One registration. | brief | Attendees | none yet |');
+    const untested = parseSpecRules('| R2 | One order per id. | core | Crews | none yet |');
     expect(specProblems(untested)).toEqual(['R2 lists no test in docs/SPEC.md']);
-    const mismatched = parseSpecRules('| R4 | Frozen. | brief | Attendees | `R4 ok`, `R1 wrong id` |');
+    const mismatched = parseSpecRules('| R4 | One driver. | core | Crews | `R4 ok`, `R1 wrong id` |');
     expect(specProblems(mismatched)).toEqual(['R4 lists a test that does not cite R4: "R1 wrong id"']);
   });
 
   it('counts written tests and lists the missing ones', () => {
-    const report = checkRuleTests(parseSpecRules(SPEC), ['R1 rejects when full', 'plain test']);
+    const report = checkRuleTests(parseSpecRules(SPEC), ['R1 rejects when short', 'plain test']);
 
     expect(report).toMatchObject({ expected: 3, written: 1, unknownIds: [], unlisted: [], duplicates: [] });
     expect(report.missing).toEqual([
-      { id: 'R1', title: 'R1 R3 mixed load keeps the count' },
-      { id: 'R3', title: 'R3 cancel frees the seat' },
+      { id: 'R1', title: 'R1 R3 mixed load keeps the stock' },
+      { id: 'R3', title: 'R3 cancel puts the stock back' },
     ]);
   });
 
@@ -88,7 +88,7 @@ describe('rule-to-test check', () => {
   });
 
   it('flags two tests with the same title', () => {
-    const report = checkRuleTests(parseSpecRules(SPEC), ['R3 cancel frees the seat', 'R3 cancel frees the seat']);
-    expect(report.duplicates).toEqual(['R3 cancel frees the seat']);
+    const report = checkRuleTests(parseSpecRules(SPEC), ['R3 cancel puts the stock back', 'R3 cancel puts the stock back']);
+    expect(report.duplicates).toEqual(['R3 cancel puts the stock back']);
   });
 });

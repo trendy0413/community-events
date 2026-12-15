@@ -1,20 +1,15 @@
 import { ApiError } from './client';
 
 // The server's answers in plain words, in one place. The text explains what
-// the server decided (SPEC sections 4, 7 and 14); it never decides anything (W1).
+// the server decided (SPEC sections 4 and 7); it never decides anything (W1).
 
 export type Action =
   | 'load'
-  | 'register'
-  | 'cancel'
-  | 'create-event'
-  | 'change-capacity'
-  | 'see-attendees'
-  | 'my-registrations'
   | 'see-users'
-  | 'see-past'
-  | 'create-slot'
-  | 'see-slot-orders'
+  | 'add-product'
+  | 'restock'
+  | 'see-store-orders'
+  | 'answer-order'
   | 'place-order'
   | 'cancel-order'
   | 'my-orders'
@@ -25,57 +20,43 @@ export interface Explanation {
   title: string;
   /** The server's own detail, when it sent one. */
   detail: string | null;
-  /** For example "409 EVENT_FULL", so the real answer stays visible. */
+  /** For example "409 OUT_OF_STOCK", so the real answer stays visible. */
   answer: string;
 }
 
 const FORBIDDEN: Record<Action, string> = {
   load: 'This person may not see this.',
-  register: 'Only attendees can register.',
-  cancel: 'Only attendees can cancel a registration.',
-  'create-event': 'Only organizers can create events.',
-  'change-capacity': "Only the event's organizer can change its capacity.",
-  'see-attendees': "Only the event's organizer and admins can see who registered.",
-  'my-registrations': 'Only attendees have registrations.',
   'see-users': 'Only admins can see all users.',
-  'see-past': 'Only admins can list events that have started.',
-  'create-slot': 'Only suppliers can publish delivery slots.',
-  'see-slot-orders': "Only the slot's supplier and admins can see its orders.",
-  'place-order': 'Only contractors can order deliveries.',
+  'add-product': "Only the store's supplier can add to its catalog.",
+  restock: "Only the store's supplier can restock it.",
+  'see-store-orders': "Only the store's supplier and admins can see its orders.",
+  'answer-order': "Only the store's supplier can confirm or decline its orders.",
+  'place-order': 'Only contractors can order.',
   'cancel-order': 'Only the contractor who placed an order can cancel it.',
   'my-orders': 'Only contractors have orders.',
   'work-jobs': 'Only drivers can take and deliver jobs, and only their own.',
 };
 
-const STARTED: Partial<Record<Action, string>> = {
-  register: 'This event has started, so registration is closed.',
-  cancel: 'This event has started, so it is too late to cancel.',
-  'change-capacity': 'This event has started, so its capacity can no longer change.',
-  'place-order': 'This delivery slot has started, so it takes no new orders.',
-  'cancel-order': 'This delivery slot has started, so it is too late to cancel.',
-};
-
 const BY_CODE: Record<string, string> = {
   VALIDATION_FAILED: 'Some fields need a fix.',
   UNAUTHENTICATED: 'Pick a demo person first.',
-  EVENT_FULL: 'All seats are taken.',
-  CAPACITY_BELOW_REGISTERED: 'More people are already registered than that.',
-  SLOT_FULL: 'No deliveries are left in this slot.',
+  OUT_OF_STOCK: 'Not enough on the shelf.',
   ORDER_ID_IN_USE:
-    'An earlier send of this form was already placed as a different order. Check My orders, then try again.',
+    'An earlier send of this order was already placed as a different order. Check My orders, then try again.',
   ORDER_CLAIMED: 'A driver has already taken this delivery, so it can no longer be cancelled.',
+  ORDER_NOT_PLACED: 'This order has moved on, so that answer no longer applies.',
   JOB_TAKEN: 'Another driver took this job first.',
-  JOB_NOT_OPEN: 'This order was cancelled or delivered, so nobody can take it.',
+  JOB_NOT_OPEN: 'This order is not an open job: the store has not confirmed it, or it was cancelled.',
+  JOB_NOT_PICKED_UP: 'Pick the delivery up at the store first.',
   INTERNAL_ERROR: 'The server had a problem. Please try again.',
 };
 
 const NOT_FOUND: Partial<Record<Action, string>> = {
-  register: 'This event does not exist.',
-  cancel: 'This event does not exist.',
-  'change-capacity': 'This event does not exist.',
-  'see-attendees': 'This event does not exist.',
-  'see-slot-orders': 'This delivery slot does not exist.',
-  'place-order': 'This delivery slot does not exist.',
+  'add-product': 'This store does not exist.',
+  restock: 'This product does not exist.',
+  'see-store-orders': 'This store does not exist.',
+  'answer-order': 'This order does not exist.',
+  'place-order': 'This store, or a product in the order, does not exist in its catalog.',
   'cancel-order': 'This order does not exist.',
   'work-jobs': 'This delivery job does not exist.',
 };
@@ -93,7 +74,6 @@ export function explain(error: unknown, action: Action): Explanation {
   const code = error.problem?.code ?? null;
   let title: string;
   if (code === 'FORBIDDEN') title = FORBIDDEN[action];
-  else if (code === 'EVENT_STARTED' || code === 'SLOT_STARTED') title = STARTED[action] ?? 'It has started.';
   else if (code === 'NOT_FOUND') title = NOT_FOUND[action] ?? 'It does not exist.';
   else title = (code && BY_CODE[code]) ?? BY_STATUS[error.status] ?? 'Something went wrong.';
 

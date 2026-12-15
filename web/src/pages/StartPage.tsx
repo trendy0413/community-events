@@ -9,12 +9,10 @@ import { useSwitchPerson } from '../api/queries';
 import { useCurrentPerson } from '../identity';
 
 const GROUPS = [
-  { role: 'organizer', title: 'Organizers' },
-  { role: 'attendee', title: 'Attendees' },
+  { role: 'contractor', title: 'Contractors' },
+  { role: 'supplier', title: 'Suppliers' },
+  { role: 'driver', title: 'Drivers' },
   { role: 'admin', title: 'Admin' },
-  { role: 'supplier', title: 'Jobsite supply: supplier' },
-  { role: 'contractor', title: 'Jobsite supply: contractor' },
-  { role: 'driver', title: 'Jobsite supply: drivers' },
 ];
 
 export function StartPage() {
@@ -31,50 +29,49 @@ export function StartPage() {
     <div className="space-y-10">
       <section className="max-w-2xl space-y-3">
         <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-          Community events, with a seat limit you can try to break.
+          Jobsite supplies from the store down the road, delivered to the crew.
         </h1>
         <p className="text-lg text-muted-foreground text-pretty">
-          Organizers create events with a capacity. Attendees register and cancel. The same API also runs a jobsite
-          supply flow: contractors order deliveries and exactly one driver takes each job. Every button here calls the
-          live API and a real PostgreSQL database.
+          A contractor picks the jobsite, sees the nearest independent supply stores and orders from their shelf. The
+          store confirms, one driver takes the job, picks it up and delivers it. Every button here calls the live API
+          and a real PostgreSQL database.
         </p>
       </section>
-
-      <Card className="border-primary/30 bg-primary/5">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-xl">
-            <Swords className="size-5 text-primary" aria-hidden="true" />
-            Try to overbook it
-          </CardTitle>
-          <CardDescription className="text-base">
-            Send 50 people at an event with 10 seats, all at the same moment. Then read the database back and count.
-          </CardDescription>
-        </CardHeader>
-        <CardFooter>
-          <Button asChild size="lg">
-            <Link to="/proof">
-              Open the proof page <ArrowRight aria-hidden="true" />
-            </Link>
-          </Button>
-        </CardFooter>
-      </Card>
 
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-xl">
             <Truck className="size-5 text-primary" aria-hidden="true" />
-            Jobsite supply
+            Order to a jobsite
           </CardTitle>
           <CardDescription className="text-base">
-            A supplier publishes delivery slots, a contractor orders material to a jobsite, and drivers take the
-            delivery jobs. The same rules hold: a slot never takes more orders than it has deliveries, and one job goes
-            to exactly one driver.
+            Pick a jobsite in Phoenix, choose a store by distance, search its catalog and place an order. The server
+            adds the flat delivery fee.
+          </CardDescription>
+        </CardHeader>
+        <CardFooter>
+          <Button asChild size="lg">
+            <Link to="/order">
+              Start an order <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        </CardFooter>
+      </Card>
+
+      <Card className="border-primary/30 bg-primary/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-xl">
+            <Swords className="size-5 text-primary" aria-hidden="true" />
+            Try to oversell it
+          </CardTitle>
+          <CardDescription className="text-base">
+            Send 50 crews at a shelf with 10 boxes, all at the same moment. Then read the database back and count.
           </CardDescription>
         </CardHeader>
         <CardFooter>
           <Button asChild variant="outline" size="lg">
-            <Link to="/supply">
-              Open jobsite supply <ArrowRight aria-hidden="true" />
+            <Link to="/proof">
+              Open the proof page <ArrowRight aria-hidden="true" />
             </Link>
           </Button>
         </CardFooter>
@@ -135,8 +132,8 @@ export function StartPage() {
       <section className="flex items-start gap-3 rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />
         <p>
-          This page holds no rules of its own. It does not count seats or check roles; it shows what the server
-          answered, including when the server says no.
+          This page holds no rules of its own. It does not count stock, price orders or check roles; it shows what the
+          server answered, including when the server says no.
         </p>
       </section>
     </div>

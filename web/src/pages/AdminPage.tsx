@@ -1,16 +1,19 @@
-import { Link } from 'react-router';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useEvents, useUsers } from '../api/queries';
+import type { Schemas } from '../api/client';
+import { useStoreOrders, useStores, useUsers } from '../api/queries';
 import { PersonAvatar } from '../components/PersonAvatar';
 import { ProblemNotice } from '../components/ProblemNotice';
 import { EmptyState, PageTitle } from '../components/States';
-import { eventStart } from '../lib/format';
+import { proofStoreIds } from '../demo/people';
+import { money } from '../lib/format';
+import { OrderStatusBadge } from './delivery/parts';
 
 /** Read-only, like the admin role in this build (SPEC section 2). Others get the server's 403. */
 export function AdminPage() {
   const users = useUsers();
-  const past = useEvents({ scope: 'past' });
+  const stores = useStores();
+  const shown = stores.data?.stores.filter((store) => !proofStoreIds.has(store.id)) ?? [];
 
   return (
     <div className="space-y-10">
@@ -42,30 +45,52 @@ export function AdminPage() {
           </ul>
         )}
       </section>
-      <section aria-labelledby="past-heading" className="space-y-3">
-        <h2 id="past-heading" className="text-lg font-semibold tracking-tight">
-          Events that have started
+      <section aria-labelledby="orders-heading" className="space-y-3">
+        <h2 id="orders-heading" className="text-lg font-semibold tracking-tight">
+          Orders by store
         </h2>
-        {past.isPending && <Skeleton className="h-24 rounded-xl" />}
-        {past.isError && <ProblemNotice error={past.error} action="see-past" />}
-        {past.isSuccess &&
-          (past.data.events.length === 0 ? (
-            <EmptyState title="None yet" />
+        {stores.isPending && <Skeleton className="h-24 rounded-xl" />}
+        {stores.isError && <ProblemNotice error={stores.error} action="load" />}
+        {stores.isSuccess &&
+          (shown.length === 0 ? (
+            <EmptyState title="No stores yet" />
           ) : (
-            <ul className="divide-y rounded-xl border">
-              {past.data.events.map((event) => (
-                <li key={event.id} className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5 text-sm">
-                  <Link className="font-medium underline-offset-4 hover:underline" to={`/events/${event.id}`}>
-                    {event.title}
-                  </Link>
-                  <span className="text-xs text-muted-foreground">
-                    {eventStart(event.startsAt, event.timezone)} · {event.registeredCount} of {event.capacity} taken
-                  </span>
-                </li>
+            <div className="space-y-4">
+              {shown.map((store) => (
+                <StoreOrders key={store.id} store={store} />
               ))}
-            </ul>
+            </div>
           ))}
       </section>
+    </div>
+  );
+}
+
+function StoreOrders({ store }: { store: Schemas['Store'] }) {
+  const orders = useStoreOrders(store.id);
+  return (
+    <div className="rounded-xl border">
+      <p className="border-b px-4 py-2.5 text-sm font-medium">
+        {store.name} <span className="font-normal text-muted-foreground">· {store.supplier.name}</span>
+      </p>
+      {orders.isPending && <p className="px-4 py-2.5 text-sm text-muted-foreground">Loading…</p>}
+      {orders.isError && <ProblemNotice error={orders.error} action="see-store-orders" />}
+      {orders.isSuccess &&
+        (orders.data.orders.length === 0 ? (
+          <p className="px-4 py-2.5 text-sm text-muted-foreground">No orders.</p>
+        ) : (
+          <ul className="divide-y">
+            {orders.data.orders.map((order) => (
+              <li key={order.id} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-sm">
+                <span className="font-medium">{order.contractor.name}</span>
+                <OrderStatusBadge status={order.status} driver={order.driver} />
+                <span className="ml-auto text-xs text-muted-foreground">
+                  {money(order.totalCents)} to {order.jobsite.address}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ))}
     </div>
   );
 }

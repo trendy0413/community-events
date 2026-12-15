@@ -4,19 +4,25 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Schemas } from '../../api/client';
-import { useClaimJob, useJobs, useMarkDelivered } from '../../api/queries';
+import { useJobs, useJobStep } from '../../api/queries';
 import { showProblem } from '../../components/notify';
-import { EmptyState, LoadProblem } from '../../components/States';
-import { supplyProof } from '../../demo/people';
-import { OrderStatusBadge, SlotFacts } from './parts';
+import { EmptyState, LoadProblem, PageTitle } from '../../components/States';
+import { proofStoreIds } from '../../demo/people';
+import { money } from '../../lib/format';
+import { OrderLines, OrderStatusBadge, Route } from './parts';
 
 export function JobsPage() {
   const jobs = useJobs();
   // Proof runs are demo machinery; the proof page shows its own.
-  const notProof = (job: Schemas['Job']) => job.slot.supplier.id !== supplyProof.supplier.id;
+  const notProof = (job: Schemas['Job']) => !proofStoreIds.has(job.store.id);
 
   return (
-    <>
+    <div className="space-y-6">
+      <PageTitle title="Driver jobs">
+        <p className="max-w-md text-sm text-muted-foreground">
+          Orders the store has confirmed. Take one, pick it up at the store, bring it to the jobsite.
+        </p>
+      </PageTitle>
       {jobs.isPending && <Skeleton className="h-48 rounded-xl" />}
       {jobs.isError && <LoadProblem error={jobs.error} action="work-jobs" />}
       {jobs.isSuccess && (
@@ -25,17 +31,23 @@ export function JobsPage() {
             title="Open jobs"
             empty="No open jobs right now."
             jobs={jobs.data.open.filter(notProof)}
-            action={(job) => <ClaimButton job={job} />}
+            action={(job) => <StepButton job={job} step="driver" label="Take this job" done="The job is yours." />}
           />
           <JobList
             title="My jobs"
             empty="You have not taken a job yet."
             jobs={jobs.data.mine.filter(notProof)}
-            action={(job) => (job.status === 'claimed' ? <DeliveredButton job={job} /> : null)}
+            action={(job) =>
+              job.status === 'claimed' ? (
+                <StepButton job={job} step="picked-up" label="Picked up at the store" done="On the way." />
+              ) : job.status === 'picked_up' ? (
+                <StepButton job={job} step="delivered" label="Delivered to the jobsite" done="Delivered." />
+              ) : null
+            }
           />
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -64,13 +76,13 @@ function JobList({
                 <Card className="h-full">
                   <CardHeader>
                     <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-base leading-snug">{job.items}</CardTitle>
+                      <CardTitle className="text-base leading-snug">Fee {money(job.deliveryFeeCents)}</CardTitle>
                       <OrderStatusBadge status={job.status} driver={job.driver} />
                     </div>
                   </CardHeader>
-                  <CardContent className="flex-1 space-y-2">
-                    <p className="text-sm font-medium">To {job.jobsite}</p>
-                    <SlotFacts slot={job.slot} />
+                  <CardContent className="flex-1 space-y-3">
+                    <OrderLines lines={job.lines} />
+                    <Route from={job.store} to={job.jobsite} />
                   </CardContent>
                   {footer && <CardFooter>{footer}</CardFooter>}
                 </Card>
@@ -83,45 +95,34 @@ function JobList({
   );
 }
 
-function ClaimButton({ job }: { job: Schemas['Job'] }) {
-  const claim = useClaimJob(job.id);
+function StepButton({
+  job,
+  step,
+  label,
+  done,
+}: {
+  job: Schemas['Job'];
+  step: 'driver' | 'picked-up' | 'delivered';
+  label: string;
+  done: string;
+}) {
+  const move = useJobStep(job.id);
   return (
     <Button
       className="w-full"
-      disabled={claim.isPending}
+      variant={step === 'driver' ? 'default' : 'outline'}
+      disabled={move.isPending}
       onClick={() => {
-        claim.mutate(undefined, {
-          onSuccess: () => toast.success('The job is yours.'),
+        move.mutate(step, {
+          onSuccess: () => toast.success(done),
           onError: (error) => {
             showProblem(error, 'work-jobs');
           },
         });
       }}
     >
-      {claim.isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
-      Take this job
-    </Button>
-  );
-}
-
-function DeliveredButton({ job }: { job: Schemas['Job'] }) {
-  const deliver = useMarkDelivered(job.id);
-  return (
-    <Button
-      variant="outline"
-      className="w-full"
-      disabled={deliver.isPending}
-      onClick={() => {
-        deliver.mutate(undefined, {
-          onSuccess: () => toast.success('Marked delivered.'),
-          onError: (error) => {
-            showProblem(error, 'work-jobs');
-          },
-        });
-      }}
-    >
-      {deliver.isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
-      Mark delivered
+      {move.isPending && <Loader2 className="animate-spin" aria-hidden="true" />}
+      {label}
     </Button>
   );
 }

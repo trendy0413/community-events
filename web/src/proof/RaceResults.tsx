@@ -4,9 +4,9 @@ import { cn } from '@/lib/utils';
 import type { Attempt, Outcome, ReadBack, Timing, Verdict } from './race';
 
 const OUTCOME_STYLE: Record<Outcome, { label: string; tile: string; bar: string; Icon: typeof CircleCheck }> = {
-  seat: { label: 'Seat', tile: 'border-success/40 bg-success/10 text-success', bar: 'bg-success', Icon: CircleCheck },
-  full: {
-    label: 'Full',
+  box: { label: 'Box', tile: 'border-success/40 bg-success/10 text-success', bar: 'bg-success', Icon: CircleCheck },
+  out: {
+    label: 'Out',
     tile: 'border-destructive/30 bg-destructive/10 text-destructive',
     bar: 'bg-destructive/70',
     Icon: CircleX,
@@ -19,10 +19,10 @@ const OUTCOME_STYLE: Record<Outcome, { label: string; tile: string; bar: string;
   },
 };
 
-/** One tile per person: who they were and what the server answered. */
+/** One tile per crew: who they were and what the server answered. */
 export function OutcomeTiles({ attempts }: { attempts: Attempt[] }) {
   return (
-    <ol className="grid grid-cols-5 gap-1.5 sm:grid-cols-10" aria-label="Answer for each person">
+    <ol className="grid grid-cols-5 gap-1.5 sm:grid-cols-10" aria-label="Answer for each crew">
       {attempts.map((attempt) => {
         const style = OUTCOME_STYLE[attempt.outcome];
         return (
@@ -36,7 +36,7 @@ export function OutcomeTiles({ attempts }: { attempts: Attempt[] }) {
           >
             <style.Icon className="mb-0.5 size-3.5" aria-hidden="true" />
             <span className="font-semibold">{style.label}</span>
-            <span className="opacity-80">{attempt.person.name.replace('Crowd ', 'C')}</span>
+            <span className="opacity-80">{attempt.person.name.replace('Crew ', 'C')}</span>
           </li>
         );
       })}
@@ -84,34 +84,26 @@ export function TimingBars({
   );
 }
 
-/** W4: the three numbers, each against the capacity, and the badge. */
-export function DatabaseCheck({
-  capacity,
-  verdict,
-  readBack,
-}: {
-  capacity: number;
-  verdict: Verdict;
-  readBack: ReadBack;
-}) {
+/** W4: the three numbers, each against what it must be, and the badge. */
+export function DatabaseCheck({ stock, verdict, readBack }: { stock: number; verdict: Verdict; readBack: ReadBack }) {
   return (
     <section aria-labelledby="db-check" className="space-y-3 rounded-xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="db-check" className="font-medium">
           Database check
         </h3>
-        {verdict.noOverbooking ? (
+        {verdict.noOverselling ? (
           <Badge className="bg-success text-success-foreground">
-            <CircleCheck aria-hidden="true" /> No overbooking
+            <CircleCheck aria-hidden="true" /> No overselling
           </Badge>
         ) : (
           <Badge variant="destructive">
-            <OctagonAlert aria-hidden="true" /> Numbers do not match the capacity
+            <OctagonAlert aria-hidden="true" /> Numbers do not match the stock
           </Badge>
         )}
       </div>
       <p className="text-sm text-muted-foreground">
-        Read back from the server after the race: the event and its attendee list. Capacity: {capacity}.
+        Read back from the server after the race: the product and the store's orders. Stock before the race: {stock}.
       </p>
       <dl className="grid gap-2 sm:grid-cols-3">
         {verdict.numbers.map((number) => (
@@ -123,14 +115,14 @@ export function DatabaseCheck({
             <dd className="flex items-baseline gap-2">
               <span className="text-2xl font-semibold tabular-nums">{number.value}</span>
               <span className={cn('text-xs', number.matches ? 'text-success' : 'text-destructive')}>
-                {number.matches ? `= capacity` : `capacity is ${capacity}`}
+                {number.matches ? 'as it must be' : `must be ${number.expected}`}
               </span>
             </dd>
           </div>
         ))}
       </dl>
       <p className="sr-only">
-        Event count {readBack.registeredCount}, attendee list {readBack.activeRows}.
+        Left on the shelf {readBack.stock}, store orders {readBack.orders}.
       </p>
     </section>
   );

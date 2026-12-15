@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { sql } from 'kysely';
 import { inject } from 'vitest';
 import type { App } from '../../src/http/app.js';
 import { createDb, type Db } from '../../src/db/client.js';
@@ -12,7 +13,7 @@ export function testDb(max?: number): Db {
 // Every helper makes fresh rows with random IDs and emails, so tests never see
 // each other's data. (Files still run one at a time: see vitest.config.ts.)
 
-export async function createUser(db: Db, roles: Role[] = ['attendee']): Promise<string> {
+export async function createUser(db: Db, roles: Role[] = ['contractor']): Promise<string> {
   const { id } = await db
     .insertInto('users')
     .values({ email: `${randomUUID()}@example.com`, name: 'Test person', roles })
@@ -22,7 +23,7 @@ export async function createUser(db: Db, roles: Role[] = ['attendee']): Promise<
 }
 
 /** One statement for all of them: setup should not open a connection per user. */
-export async function createUsers(db: Db, count: number, roles: Role[] = ['attendee']): Promise<string[]> {
+export async function createUsers(db: Db, count: number, roles: Role[] = ['contractor']): Promise<string[]> {
   const rows = await db
     .insertInto('users')
     .values(Array.from({ length: count }, () => ({ email: `${randomUUID()}@example.com`, name: 'Test person', roles })))
@@ -31,47 +32,79 @@ export async function createUsers(db: Db, count: number, roles: Role[] = ['atten
   return rows.map((row) => row.id);
 }
 
-/**
- * The event's stored seat count and its real number of active registrations.
- * The two must always be equal; every race test ends by checking that.
- */
-export async function seatCounts(db: Db, eventId: string): Promise<{ registeredCount: number; activeRows: number }> {
-  const event = await db
-    .selectFrom('events')
-    .select('registered_count')
-    .where('id', '=', eventId)
-    .executeTakeFirstOrThrow();
-  const { activeRows } = await db
-    .selectFrom('registrations')
-    .select((eb) => eb.fn.countAll<string>().as('activeRows'))
-    .where('event_id', '=', eventId)
-    .where('status', '=', 'active')
-    .executeTakeFirstOrThrow();
-  return { registeredCount: event.registered_count, activeRows: Number(activeRows) };
-}
-
-export async function createEvent(
+/** A store in central Phoenix unless a location is given. */
+export async function createStore(
   db: Db,
-  organizerId: string,
-  overrides: { capacity?: number; startsAt?: Date } = {},
+  supplierId: string,
+  at: { lat: number; lng: number } = { lat: 33.45, lng: -112.07 },
+  storeId?: string,
 ): Promise<string> {
   const { id } = await db
-    .insertInto('events')
+    .insertInto('stores')
+    .values({ ...(storeId ? { id: storeId } : {}), supplier_id: supplierId, name: 'Test yard', address: '1 Test St', ...at })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return id;
+}
+
+export async function createProduct(
+  db: Db,
+  storeId: string,
+  overrides: { stock?: number; priceCents?: number; name?: string } = {},
+): Promise<string> {
+  const stock = overrides.stock ?? 10;
+  const { id } = await db
+    .insertInto('products')
     .values({
-      organizer_id: organizerId,
-      title: 'Test event',
-      description: null,
-      starts_at: overrides.startsAt ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
-      timezone: 'America/New_York',
-      capacity: overrides.capacity ?? 10,
+      store_id: storeId,
+      name: overrides.name ?? 'Drywall screws',
+      unit: 'box',
+      price_cents: overrides.priceCents ?? 2000,
+      stock,
+      stock_received: stock,
     })
     .returning('id')
     .executeTakeFirstOrThrow();
   return id;
 }
 
+/** A supplier with one store and one product. */
+export async function createShelf(db: Db, stock = 10): Promise<{ supplierId: string; storeId: string; productId: string }> {
+  const supplierId = await createUser(db, ['supplier']);
+  const storeId = await createStore(db, supplierId);
+  return { supplierId, storeId, productId: await createProduct(db, storeId, { stock }) };
+}
+
+export const JOBSITE = { address: '3120 N 24th St, Phoenix, AZ', lat: 33.4842, lng: -112.0302 };
+
+/** An order body for one product. */
+export function orderOf(storeId: string, productId: string, quantity = 1) {
+  return { storeId, lines: [{ productId, quantity }], jobsite: JOBSITE };
+}
+
 /**
- * Every /v1 operation the server answers, as "PATCH /v1/events/{id}", read
+ * A product's stock on the shelf, and the units that orders which are not
+ * cancelled or declined hold. Received must equal the two together; every
+ * race test ends by checking that (O3).
+ */
+export async function stockCounts(db: Db, productId: string): Promise<{ stock: number; held: number; received: number }> {
+  const product = await db
+    .selectFrom('products')
+    .select(['stock', 'stock_received'])
+    .where('id', '=', productId)
+    .executeTakeFirstOrThrow();
+  const { held } = await db
+    .selectFrom('order_lines as l')
+    .innerJoin('orders as o', 'o.id', 'l.order_id')
+    .select((eb) => eb.fn.coalesce(eb.fn.sum<string>('l.quantity'), sql<string>`0`).as('held'))
+    .where('l.product_id', '=', productId)
+    .where('o.status', 'not in', ['cancelled', 'declined'])
+    .executeTakeFirstOrThrow();
+  return { stock: product.stock, held: Number(held), received: product.stock_received };
+}
+
+/**
+ * Every /v1 operation the server answers, as "PUT /v1/orders/{orderId}", read
  * from Fastify's own route tree. Unlike the OpenAPI contract, this also
  * lists routes hidden from the docs. HEAD is left out: Fastify adds it to
  * every GET.

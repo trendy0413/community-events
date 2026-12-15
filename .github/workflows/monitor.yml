@@ -1,6 +1,6 @@
 name: Monitor
 
-# Light monitoring for the live demo (SPEC section 15): one uptime check and
+# Light monitoring for the live demo (SPEC section 14): one uptime check and
 # one count alert. A failed run is the alert: GitHub emails whoever last
 # changed this schedule. Every 30 minutes, not every minute: the free demo
 # database sleeps when idle, and each check wakes it. GitHub pauses schedules
@@ -45,7 +45,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - name: Every event's and slot's count equals its rows (O3)
+      - name: Every product's stock adds up with its orders (O3)
         run: npm run check:counts
         env:
           DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL_UNPOOLED }}

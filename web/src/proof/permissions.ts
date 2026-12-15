@@ -1,22 +1,20 @@
 import { as } from '../api/client';
 import type { DemoPerson } from '../demo/people';
-import { createProofEvent, PROOF_EVENT_START_DAYS, type RaceDeps } from './race';
+import { createProofProduct, PROOF_JOBSITE, type RaceDeps } from './race';
 
 // Panel 3: five actions, tried live by four people. The expected answers are
 // written here from SPEC section 4, not read from the server, so the check
 // is not circular. The page only compares; the server decides (W1).
 
-export type Column = 'owner' | 'otherOrganizer' | 'attendee' | 'admin';
+export type Column = 'owner' | 'otherSupplier' | 'contractor' | 'admin';
 export type Expected = 'allowed' | 'denied';
 
 export const COLUMNS: { id: Column; label: string }[] = [
-  { id: 'owner', label: 'Organizer who owns the event' },
-  { id: 'otherOrganizer', label: 'Another organizer' },
-  { id: 'attendee', label: 'Attendee' },
+  { id: 'owner', label: 'Supplier who runs the store' },
+  { id: 'otherSupplier', label: 'Another supplier' },
+  { id: 'contractor', label: 'Contractor' },
   { id: 'admin', label: 'Admin' },
 ];
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface Check {
   id: string;
@@ -24,7 +22,7 @@ export interface Check {
   rule: string;
   expected: Record<Column, Expected>;
   /** Sends the call as the person; returns the HTTP status (0 when no answer came). */
-  run: (deps: RaceDeps, eventId: string, eventCapacity: number, person: DemoPerson) => Promise<number>;
+  run: (deps: RaceDeps, productId: string, person: DemoPerson, newId: () => string) => Promise<number>;
 }
 
 async function statusOf(call: Promise<{ response: Response }>): Promise<number> {
@@ -37,65 +35,67 @@ async function statusOf(call: Promise<{ response: Response }>): Promise<number> 
 
 export const CHECKS: Check[] = [
   {
-    id: 'create',
-    label: 'Create an event',
-    rule: 'R5',
-    expected: { owner: 'allowed', otherOrganizer: 'allowed', attendee: 'denied', admin: 'denied' },
-    // Made only by the proof organizers, whose events the browse list hides.
-    run: (deps, _eventId, _capacity, person) =>
+    id: 'add-product',
+    label: "Add a product to this store's catalog",
+    rule: 'R6',
+    expected: { owner: 'allowed', otherSupplier: 'denied', contractor: 'denied', admin: 'denied' },
+    run: (deps, _productId, person) =>
       statusOf(
-        deps.api.POST('/v1/events', {
-          body: {
-            title: 'Permission check (proof page)',
-            startsAt: new Date(deps.today().getTime() + PROOF_EVENT_START_DAYS * DAY_MS).toISOString(),
-            timezone: 'UTC',
-            capacity: 1,
-          },
+        deps.api.POST('/v1/stores/{id}/products', {
+          params: { path: { id: deps.storeId } },
+          body: { name: 'Permission check (proof page)', unit: 'box', priceCents: 0, stock: 0 },
           ...as(person.id),
         }),
       ),
   },
   {
-    id: 'capacity',
-    label: "Change this event's capacity",
-    rule: 'R5',
-    expected: { owner: 'allowed', otherOrganizer: 'denied', attendee: 'denied', admin: 'denied' },
-    // The same capacity again, so an allowed call changes nothing.
-    run: (deps, eventId, capacity, person) =>
+    id: 'restock',
+    label: 'Restock this product',
+    rule: 'R6',
+    expected: { owner: 'allowed', otherSupplier: 'denied', contractor: 'denied', admin: 'denied' },
+    run: (deps, productId, person) =>
       statusOf(
-        deps.api.PATCH('/v1/events/{id}', { params: { path: { id: eventId } }, body: { capacity }, ...as(person.id) }),
+        deps.api.POST('/v1/products/{id}/restock', {
+          params: { path: { id: productId } },
+          body: { quantity: 1 },
+          ...as(person.id),
+        }),
       ),
   },
   {
-    id: 'attendees',
-    label: 'See who registered',
+    id: 'store-orders',
+    label: "See this store's orders",
     rule: 'R6',
-    expected: { owner: 'allowed', otherOrganizer: 'denied', attendee: 'denied', admin: 'allowed' },
-    run: (deps, eventId, _capacity, person) =>
-      statusOf(deps.api.GET('/v1/events/{id}/registrations', { params: { path: { id: eventId } }, ...as(person.id) })),
+    expected: { owner: 'allowed', otherSupplier: 'denied', contractor: 'denied', admin: 'allowed' },
+    run: (deps, _productId, person) =>
+      statusOf(deps.api.GET('/v1/stores/{id}/orders', { params: { path: { id: deps.storeId } }, ...as(person.id) })),
   },
   {
-    id: 'register',
-    label: 'Register for this event',
-    rule: 'section 4',
-    expected: { owner: 'denied', otherOrganizer: 'denied', attendee: 'allowed', admin: 'denied' },
-    run: (deps, eventId, _capacity, person) =>
+    id: 'order',
+    label: 'Order this product to a jobsite',
+    rule: 'R6',
+    expected: { owner: 'denied', otherSupplier: 'denied', contractor: 'allowed', admin: 'denied' },
+    run: (deps, productId, person, newId) =>
       statusOf(
-        deps.api.PUT('/v1/events/{id}/registrations/me', { params: { path: { id: eventId } }, ...as(person.id) }),
+        deps.api.PUT('/v1/orders/{orderId}', {
+          params: { path: { orderId: newId() } },
+          body: { storeId: deps.storeId, lines: [{ productId, quantity: 1 }], jobsite: PROOF_JOBSITE },
+          ...as(person.id),
+        }),
       ),
   },
   {
     id: 'users',
     label: 'See all users and their emails',
-    rule: 'R6',
-    expected: { owner: 'denied', otherOrganizer: 'denied', attendee: 'denied', admin: 'allowed' },
-    run: (deps, _eventId, _capacity, person) => statusOf(deps.api.GET('/v1/users', as(person.id))),
+    rule: 'section 4',
+    expected: { owner: 'denied', otherSupplier: 'denied', contractor: 'denied', admin: 'allowed' },
+    run: (deps, _productId, person) => statusOf(deps.api.GET('/v1/users', as(person.id))),
   },
 ];
 
 /**
- * 2xx means allowed and 403 means denied. Anything else (401, 404, 500, no
- * answer) is neither, so it never counts as matching the SPEC.
+ * 2xx means allowed and 403 means denied. Anything else (401, 404, 409, 500,
+ * no answer) is neither, so it never counts as matching the SPEC.
  */
 export function judge(status: number): Expected | 'unexpected' {
   if (status >= 200 && status < 300) return 'allowed';
@@ -111,14 +111,14 @@ export interface Cell {
 export async function runChecks(
   deps: RaceDeps,
   people: Record<Column, DemoPerson>,
-): Promise<{ eventId: string; cells: Record<string, Record<Column, Cell>> }> {
-  // The checks run on an event of their own (W3), owned by the "owner" column.
-  const event = await createProofEvent({ ...deps, organizer: people.owner }, 1, 'Permission checks (proof page)');
+): Promise<{ productId: string; cells: Record<string, Record<Column, Cell>> }> {
+  // The checks run on a product of their own (W3), in the store the "owner" column runs.
+  const product = await createProofProduct({ ...deps, supplier: people.owner }, 5, 'Permission checks (proof page)');
   const rows = await Promise.all(
     CHECKS.map(async (check) => {
       const row = await Promise.all(
         COLUMNS.map(async ({ id }) => {
-          const status = await check.run(deps, event.id, event.capacity, people[id]);
+          const status = await check.run(deps, product.id, people[id], deps.newId);
           const actual = judge(status);
           return [id, { status, actual, matches: actual === check.expected[id] }] as const;
         }),
@@ -126,6 +126,5 @@ export async function runChecks(
       return [check.id, Object.fromEntries(row) as Record<Column, Cell>] as const;
     }),
   );
-  const cells = Object.fromEntries(rows);
-  return { eventId: event.id, cells };
+  return { productId: product.id, cells: Object.fromEntries(rows) };
 }

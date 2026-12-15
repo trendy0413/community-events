@@ -1,4 +1,4 @@
-import { CalendarCheck } from 'lucide-react';
+import { Truck } from 'lucide-react';
 import { Link, NavLink, Outlet, ScrollRestoration } from 'react-router';
 import { cn } from '@/lib/utils';
 import { REPO_URL } from '../links';
@@ -6,12 +6,12 @@ import { PersonSwitcher } from './PersonSwitcher';
 import { ServerStatus } from './ServerStatus';
 
 const NAV = [
-  { to: '/events', label: 'Events' },
-  { to: '/me/registrations', label: 'My registrations' },
-  { to: '/organizer', label: 'Organizer' },
+  { to: '/order', label: 'Order' },
+  { to: '/orders', label: 'My orders' },
+  { to: '/store', label: 'Store' },
+  { to: '/jobs', label: 'Driver jobs' },
   { to: '/admin', label: 'Admin' },
-  { to: '/supply', label: 'Jobsite supply' },
-  { to: '/proof', label: 'Try to overbook it' },
+  { to: '/proof', label: 'Try to oversell it' },
 ];
 
 export function AppShell() {
@@ -29,8 +29,8 @@ export function AppShell() {
       <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur supports-backdrop-filter:bg-background/70">
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-3 px-4">
           <Link to="/" className="flex items-center gap-2 font-semibold tracking-tight">
-            <CalendarCheck className="size-5 text-primary" aria-hidden="true" />
-            <span>Community Events</span>
+            <Truck className="size-5 text-primary" aria-hidden="true" />
+            <span>Jobsite Delivery</span>
           </Link>
           <div className="ml-auto flex items-center gap-2">
             <ServerStatus className="hidden sm:inline-flex" />

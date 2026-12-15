@@ -1,6 +1,6 @@
 # Architecture
 
-A platform for community events: organizers create events with a capacity, attendees register and cancel, admins oversee. The same API also runs a jobsite supply flow (section 11): suppliers publish delivery slots, contractors order material to a jobsite, and drivers take the delivery jobs. Web, iOS and Android clients all use one REST API. This build has the API, its database and a web client; the mobile apps, real sign-in and notifications are designed here but not built.
+On-demand supply delivery for construction crews. Contractors order from nearby independent supply stores to their jobsite, suppliers confirm the orders from their own stock, and drivers take the confirmed orders as delivery jobs. Web, iOS and Android clients all use one REST API. This build has the API, its database and a web client; the phone apps, payments, maps and real sign-in are designed here but not built.
 
 The rules this architecture serves are in [SPEC.md](SPEC.md). This page explains the structure and the choices.
 
@@ -10,29 +10,28 @@ The rules this architecture serves are in [SPEC.md](SPEC.md). This page explains
 flowchart LR
   subgraph Clients
     web["Web client (built)<br/>React, typed client from OpenAPI"]
-    ios["iOS app (later, not built)"]
-    android["Android app (later, not built)"]
+    ios["Contractor and driver apps (later)"]
   end
   subgraph API["REST API /v1 (Fastify, Node.js)"]
     identity["Identity check<br/>dev stub now; JWT later"]
     policy["can(actor, action, resource)<br/>deny by default"]
-    events["events module"]
-    registrations["registrations module<br/>the only code that changes seat counts"]
+    stores["stores module<br/>stores by distance, catalogs, restock"]
+    orders["orders module<br/>the only code that takes or returns stock;<br/>driver jobs"]
     users["users module"]
-    supply["supply module<br/>slots, orders, delivery jobs"]
   end
   db[("PostgreSQL 16<br/>constraints back up every rule")]
-  login["Managed login (later, not built)"]
-  notify["Email / push (later, not built)"]
+  login["Managed login (later)"]
+  pay["Payments (later)"]
+  maps["Maps and routing (later)"]
 
   web -- "HTTPS JSON, X-Dev-User-Id" --> identity
   ios -.-> identity
-  android -.-> identity
   identity --> policy
-  policy --> events & registrations & users & supply
-  events & registrations & users & supply -- "SQL transactions" --> db
+  policy --> stores & orders & users
+  stores & orders & users -- "SQL transactions" --> db
   login -. "tokens (JWKS)" .-> identity
-  registrations -. "outbox (later)" .-> notify
+  orders -. "charge at delivery" .-> pay
+  orders -. "routes, ETAs" .-> maps
 ```
 
 ## 2. How the backend, database and clients interact
@@ -44,7 +43,7 @@ flowchart LR
    - The service runs the business rule as one SQL transaction. The database's constraints back up each rule.
    - The response is serialized through its declared schema, so only listed fields leave the server.
    - Any error becomes one `application/problem+json` shape with a stable `code` (SPEC section 7).
-3. **Clients hold no rules.** The web client shows what the server answered; it never counts seats or checks roles (SPEC W1). A mobile app built later gets the same guarantees for free, because the rules live in one place.
+3. **Clients hold no rules.** The web client shows what the server answered; it never counts stock, adds up prices or checks roles (SPEC W1). A phone app built later gets the same guarantees for free, because the rules live in one place.
 
 The modules follow one layout: `routes.ts` (thin: parse, authorize, call, map), `service.ts` (the rule and the transaction), `repository.ts` (SQL with Kysely, a typed query builder that keeps the SQL visible), `schemas.ts` (Zod).
 
@@ -52,114 +51,110 @@ The modules follow one layout: `routes.ts` (thin: parse, authorize, call, map), 
 
 ```mermaid
 erDiagram
-  USERS ||--o{ EVENTS : organizes
-  USERS ||--o{ REGISTRATIONS : "registers (as attendee)"
-  EVENTS ||--o{ REGISTRATIONS : has
-  USERS ||--o{ DELIVERY_SLOTS : "supplies"
-  DELIVERY_SLOTS ||--o{ ORDERS : books
-  USERS ||--o{ ORDERS : "orders (as contractor)"
+  USERS ||--o{ STORES : "runs (as supplier)"
+  STORES ||--o{ PRODUCTS : stocks
+  STORES ||--o{ ORDERS : receives
+  USERS ||--o{ ORDERS : "places (as contractor)"
   USERS |o--o{ ORDERS : "delivers (as driver)"
+  ORDERS ||--|{ ORDER_LINES : has
+  PRODUCTS ||--o{ ORDER_LINES : "ordered in"
   USERS {
     uuid id PK
     text email "unique, any case"
     text name
-    text_array roles "organizer, attendee, admin, supplier, contractor, driver"
+    text_array roles "contractor, supplier, driver, admin"
   }
-  EVENTS {
-    uuid id PK
-    uuid organizer_id FK
-    text title
-    timestamptz starts_at "stored in UTC"
-    text timezone "IANA, for display"
-    int capacity "greater than 0"
-    int registered_count "0 to capacity"
-  }
-  REGISTRATIONS {
-    uuid id PK
-    uuid event_id FK
-    uuid attendee_id FK
-    text status "active or cancelled"
-    timestamptz cancelled_at "set exactly when cancelled"
-  }
-  DELIVERY_SLOTS {
+  STORES {
     uuid id PK
     uuid supplier_id FK
-    text title
-    text area
-    timestamptz starts_at
-    int capacity "deliveries in the window"
-    int booked_count "0 to capacity"
+    text name
+    text address
+    float lat
+    float lng
+  }
+  PRODUCTS {
+    uuid id PK
+    uuid store_id FK
+    text name
+    text unit "box of 1,000, sheet, bag"
+    int price_cents
+    int stock "0 to stock_received"
+    int stock_received "everything ever put on the shelf"
   }
   ORDERS {
     uuid id PK "chosen by the client"
-    uuid slot_id FK
+    uuid store_id FK
     uuid contractor_id FK
-    uuid driver_id FK "set when claimed"
-    text items
-    text jobsite
-    text status "booked, claimed, delivered, cancelled"
+    uuid driver_id FK "set exactly when taken"
+    text jobsite_address
+    float jobsite_lat
+    float jobsite_lng
+    int items_cents
+    int delivery_fee_cents
+    text status "placed, confirmed, claimed, picked_up, delivered, cancelled, declined"
+  }
+  ORDER_LINES {
+    uuid order_id PK
+    uuid product_id PK
+    int quantity "1 to 99"
+    int unit_price_cents "copied when placed"
   }
 ```
 
-- **One active registration per person per event** is a partial unique index (`WHERE status = 'active'`). A cancelled row stays as history, so the same person can register again.
-- **Registrations are never deleted.** A trigger rejects `DELETE`, and the foreign keys use `ON DELETE RESTRICT`. The seat count can only change through the registration service. The one exception is the demo reset and the test setup, which empty all tables in one `TRUNCATE`, so counts and rows reach zero together.
-- **`registered_count`** is stored on the event, with `CHECK (registered_count BETWEEN 0 AND capacity)`. Section 5 explains why a counter and not `COUNT(*)`.
-- A person can hold several roles; an organizer who also attends has both.
-- **Orders follow the same rules as registrations:** never deleted, `booked_count` kept by the supply service with a `CHECK` behind it, and a driver set exactly when the order is claimed or delivered (section 11).
+- **Stock is a counter on the product**, with `CHECK (stock BETWEEN 0 AND stock_received)`. Section 5 explains why a counter and not a sum over order lines.
+- **Orders and their lines are never deleted.** A trigger rejects `DELETE`, and the foreign keys use `ON DELETE RESTRICT`. Stock can only change through the order service (and restock, which raises `stock` and `stock_received` together). The one exception is the demo reset and the test setup, which empty all tables in one `TRUNCATE`.
+- **Stock adds up.** For every product, `stock` plus the quantities held by orders that are not cancelled or declined equals `stock_received`. The O3 check (`npm run check:counts`) runs this every 30 minutes on the live demo.
+- **Prices are copied into the line** when the order is placed, so a later price change never moves a placed order (R12).
+- Status and its timestamps agree by `CHECK`: a driver is set exactly when the order is claimed, picked up or delivered.
 
 ## 4. How the user types access the system
 
-The brief: *"Describe how you would enforce role-based authorization, but implementation is not required."* This build implements the authorization part (a real permission check on every request) and stubs only the identity part (who the caller is).
+This build implements the authorization part (a real permission check on every request) and stubs only the identity part (who the caller is).
 
-| Action (`can()` name) | Attendee | Organizer (owner) | Organizer (other) | Admin |
-|---|---|---|---|---|
-| See their own profile (`me:read`) | yes | yes | yes | yes |
-| See events (`event:read`) | yes | yes | yes | yes |
-| List started events (`event:list-past`) | no | no | no | yes |
-| Create an event (`event:create`) | no | yes | yes | no |
-| Change capacity (`event:update`) | no | yes | no | no |
-| See who registered (`event:list-registrations`) | no | yes | no | yes |
-| Register or cancel for oneself (`registration:self`) | yes | no | no | no |
-| See their own registrations (`registration:list-own`) | yes | no | no | no |
-| See delivery slots (`slot:read`) | yes | yes | yes | yes |
-| Supply roles (`slot:create`, `slot:list-orders`, `order:own`, `job:work`) | see section 11 | | | |
-| See all users with emails (`user:list`) | no | no | no | yes |
-| **Designed, not built:** remove an attendee (`registration:remove`) | no | yes | no | yes |
-| **Designed, not built:** suspend a user (`user:suspend`) | no | no | no | yes |
+| Action (`can()` name) | Contractor | Supplier (runs the store) | Supplier (other store) | Driver | Admin |
+|---|---|---|---|---|---|
+| See their own profile (`me:read`) | yes | yes | yes | yes | yes |
+| See stores and catalogs (`store:read`) | yes | yes | yes | yes | yes |
+| Add products, restock, confirm or decline orders (`store:manage`) | no | yes | no | no | no |
+| See a store's orders (`store:list-orders`) | no | yes | no | no | yes |
+| Order, cancel, see their own orders (`order:own`) | yes | no | no | no | no |
+| See jobs, take one, pick up, deliver (`job:work`) | no | no | no | yes | no |
+| See all users with emails (`user:list`) | no | no | no | no | yes |
+| **Designed, not built:** suspend a user, onboard a store | no | no | no | no | yes |
 
 - **Now:** the client sends `X-Dev-User-Id`, a seeded demo user. The server runs only with `AUTH_MODE=dev-stub` and refuses to start otherwise (R9), so a real deployment cannot trust the header by accident.
 - **Later:** a managed identity provider (Clerk, Auth0 or Cognito) signs users in and issues short-lived tokens (JWT). The API verifies them with the provider's public keys (JWKS) and maps the token's subject to our user. **Roles stay in our database**, so a role change takes effect on the next request and `can()` does not change at all.
-- **Removing an attendee** (the brief's "manage registrations") reuses the cancel transaction with the organizer as the actor: same row update, same seat release, same lock order.
-- **Suspending a user** (the brief's "manage users") sets a `suspended_at` column; the identity hook rejects suspended users, and the same transaction cancels their future registrations through the registration service, so seat counts stay correct.
-- **Companies later:** organizations and memberships add one more argument to `can()` (the resource's organization) and a PostgreSQL row-level security policy as a second guard.
+- **Store staff later:** several people per store add a store membership table; `store:manage` then checks the membership instead of the store's one supplier.
+- **Contractor companies later:** organizations and memberships add one more argument to `can()`, so a whole crew sees its company's orders, with a PostgreSQL row-level security policy as a second guard.
 
-## 5. The last seat
+## 5. The last box and the one driver
 
-Two people tap Register for the last seat at the same moment:
+Two crews order the last box at the same moment:
 
 ```mermaid
 sequenceDiagram
-  participant A as Request A
-  participant B as Request B
+  participant A as Order A
+  participant B as Order B
   participant DB as PostgreSQL
-  A->>DB: BEGIN, then INSERT registration (A)
-  B->>DB: BEGIN, then INSERT registration (B)
-  A->>DB: UPDATE events SET registered_count + 1<br/>WHERE registered_count < capacity
-  Note over DB: A holds the event row lock
+  A->>DB: BEGIN, then INSERT order (A)
+  B->>DB: BEGIN, then INSERT order (B)
+  A->>DB: UPDATE products SET stock = stock - 1<br/>WHERE id = $1 AND stock >= 1
+  Note over DB: A holds the product row lock
   B->>DB: the same UPDATE
   Note over B,DB: B waits for A's lock
-  A->>DB: COMMIT (count = capacity)
+  A->>DB: COMMIT (stock = 0)
   Note over DB: B re-checks its WHERE on the new row: no match
   DB-->>B: 0 rows updated
-  B->>DB: ROLLBACK (its registration row goes too)
-  Note over B: 409 EVENT_FULL
+  B->>DB: ROLLBACK (its order row goes too)
+  Note over B: 409 OUT_OF_STOCK
 ```
 
-- **Why a conditional `UPDATE` on a counter.** Under PostgreSQL's default isolation (READ COMMITTED) the second `UPDATE` waits for the first, then re-checks its `WHERE` on the newest row. Exactly one request gets the last seat, with one short row lock and no retries. "Count the rows, then insert" lets both requests see one free seat.
+- **Why a conditional `UPDATE` on a counter.** Under PostgreSQL's default isolation (READ COMMITTED) the second `UPDATE` waits for the first, then re-checks its `WHERE` on the newest row. Exactly one order gets the last box, with one short row lock and no retries. "Read the stock, then write it" lets both orders see one box left.
+- **Several lines.** An order takes its lines in product id order inside one transaction; if any line is short, everything rolls back. The same order everywhere means two orders for the same products never deadlock.
 - **Why not `SERIALIZABLE`.** It is also correct, but it makes the loser fail with a serialization error that the code must retry. Under a rush that means many retries for a result the counter gives directly.
-- **When to switch to `SELECT ... FOR UPDATE` + `COUNT(*)`.** If seat holds with an expiry arrive (paid tickets), an expired hold should stop counting by itself, which a count over active-and-unexpired rows gives with no cleanup job.
+- **One driver per job** is the same pattern on the order row: `UPDATE orders SET status = 'claimed', driver_id = me WHERE id = $1 AND status = 'confirmed' AND driver_id IS NULL`. Ten drivers at once: one gets 200, nine get `409 JOB_TAKEN`. A cancel racing a take re-checks the status after the row lock, so only one of them goes through.
 - **The `CHECK` is the backstop**, not the mechanism: the guard gives users a clear 409; the constraint stops future code that forgets the guard.
-- **Proof.** [test/integration/registrations.test.ts](../test/integration/registrations.test.ts) races 50 parallel registrations for 10 seats on real PostgreSQL with more pooled connections than calls; [test/integration/lock-wait.test.ts](../test/integration/lock-wait.test.ts) shows B waiting on A in `pg_blocking_pids`; [mutants/mutants.json](../mutants/mutants.json) removes each guard on purpose and CI checks a test fails. Lock order is the same in register and cancel (registration row, then event row), so they cannot deadlock.
+- **Proof.** [test/integration/orders.test.ts](../test/integration/orders.test.ts) races 50 parallel orders for 10 boxes and 10 drivers for one job on real PostgreSQL with more pooled connections than calls; [test/integration/lock-wait.test.ts](../test/integration/lock-wait.test.ts) shows B waiting on A in `pg_blocking_pids`; [mutants/mutants.json](../mutants/mutants.json) removes each guard on purpose and CI checks a test fails.
 
 ## 6. Technology choices for an MVP
 
@@ -167,12 +162,12 @@ sequenceDiagram
 |---|---|---|
 | Language | TypeScript on Node.js 24 | One language for the API, the web client and React Native later; shared types from the contract. |
 | API | Fastify 5 | Schema-first: one Zod schema validates, types and documents each route. Small, explicit, no DI container. Structured logs with request ids built in. |
-| Database | PostgreSQL 16 | Transactions and constraints enforce the seat rule. Later: PostGIS for locations, full-text search, pgvector. |
+| Database | PostgreSQL 16 | Transactions and constraints enforce the stock and job rules. Later: PostGIS for store search at scale, full-text search, pgvector. |
 | SQL | Kysely + plain SQL migrations | Typed queries, but the SQL that matters stays readable. An ORM would hide the conditional `UPDATE`. |
 | Contract | OpenAPI 3.1 from the route schemas | Generated clients for web now, Swift and Kotlin later; CI fails if it drifts. |
 | Tests | Vitest on real PostgreSQL | Race tests need real connections and real locks; mocks would serialize the writes. |
 | Web | Vite, React 19, Tailwind CSS 4, shadcn/ui, TanStack Query | Fast to build, static files, a typed client. |
-| Demo hosting | Vercel + Neon | No install for reviewers. Demo only (section 9). |
+| Demo hosting | Vercel + Neon | Nothing to install to try it. Demo only (section 9). |
 
 Not chosen: Express (no built-in validation or contract), NestJS (heavy for one engineer), Next.js API routes (tie the API to one web app; the mobile apps need a standalone API), Python/FastAPI (good, but a second language next to React).
 
@@ -180,29 +175,31 @@ Not chosen: Express (no built-in validation or contract), NestJS (heavy for one 
 
 | MVP (this build) | Later, when it is needed |
 |---|---|
-| Events with capacity, register, cancel, retry-safe | Waitlists; paid tickets with seat holds |
-| Real permission checks, dev identity stub | Managed login, MFA for admins, Sign in with Apple |
-| Read-only admin | Suspend users, change roles, audit log |
-| Web client | iOS and Android apps on the same contract |
-| One region, one database | Read replicas, caching for read-heavy pages |
-| Sentry for server errors, a request id on every log line, one uptime check, one count alert | Traces and dashboards when there is traffic to read them (section 9) |
-| No notifications | Email and push through a queue with an outbox table |
+| Stores by straight-line distance, catalog search, on-demand orders, flat $35 fee | Road distance and drive times from a maps service; dynamic fees |
+| Supplier confirms or declines; one driver per job; pickup and delivery steps | Live driver location and arrival times; photo at delivery |
+| Real permission checks, dev identity stub | Managed login, MFA for suppliers and admins |
+| Read-only admin | Suspend users, onboard stores, audit log |
+| No payments | Card on file, charged at delivery; payouts to stores and drivers |
+| No supplier data product | The insights subscription: which crews keep making emergency orders, with their consent |
+| Web client | Contractor and driver phone apps on the same contract |
+| Sentry for server errors, a request id on every log line, one uptime check, one stock alert | Traces and dashboards when there is traffic to read them (section 9) |
+| No notifications | Push and SMS through a queue with an outbox table |
 
 ## 8. Scaling, security and third parties
 
-- **Scaling.** The API is stateless, so it scales out. Seat contention is per event row, so a hot event serializes its own registrations (about one short transaction each) while other events are unaffected. A connection pooler (PgBouncer, or the host's) keeps database connections bounded as instances grow. Add rate limits per user once there are real accounts. Set statement and lock timeouts per transaction (`SET LOCAL`, which works through a transaction-mode pooler) and answer 503 when one fires: today a stuck transaction would hold an event row until the host ends the request.
+- **Scaling.** The API is stateless, so it scales out. Contention is per product row and per order row, so a run on one item serializes its own orders (about one short transaction each) while other products and stores are unaffected. A connection pooler (PgBouncer, or the host's) keeps database connections bounded as instances grow. Add rate limits per user once there are real accounts. Set statement and lock timeouts per transaction (`SET LOCAL`, which works through a transaction-mode pooler) and answer 503 when one fires: today a stuck transaction would hold a product row until the host ends the request.
 - **Security.** Identity from a verified token, never from the body. Deny-by-default `can()` on every route. Response allow-lists, so a new column never leaks. Security headers on every response (`@fastify/helmet`). Input limits on every field (R10). Secrets only in the host's environment.
-- **Third parties.** Login (Clerk, Auth0 or Cognito), email (Postmark or SES), push (APNs and FCM), SMS (Twilio, with US business registration time planned in). All behind small interfaces, called from a queue rather than inside a request, so a provider outage never blocks a registration.
+- **Third parties.** Login (Clerk, Auth0 or Cognito), payments (Stripe), maps and routing (Google Maps or Mapbox), email (Postmark or SES), push (APNs and FCM), SMS (Twilio, with US business registration time planned in). All behind small interfaces, called from a queue rather than inside a request, so a provider outage never blocks an order.
 
 ## 9. Demo hosting versus production
 
-The live demo is for reviewing, not for production:
+The live demo is for trying the flow, not for production:
 
 - **API:** one Vercel project; Fastify runs as one Function in `iad1`, next to the database. Its build applies migrations on production deploys ([scripts/vercel-build.ts](../scripts/vercel-build.ts)).
 - **Web:** a second Vercel project ([web/vercel.json](../web/vercel.json)) serves the static build and forwards `/v1`, `/docs` and `/openapi.json` to the API project, so the browser sees one origin. (Vercel's Fastify preset sends every path to the function and does not serve a `public/` folder, so one project could not serve both.)
 - **Database:** Neon PostgreSQL 16 (free tier, `aws-us-east-1`). Its pooled connection for the app, the direct one for migrations and the nightly reset.
 - **Guards:** fake `@example.com` people only, no sign-up, a firewall rule of at most 400 writes per minute per IP, `noindex`, and a nightly reset with a live check ([.github/workflows/demo-ops.yml](../.github/workflows/demo-ops.yml)).
-- **Monitoring:** every 30 minutes [monitor.yml](../.github/workflows/monitor.yml) calls `/v1/health`, then compares every stored count with its rows (`npm run check:counts`); a failed run emails whoever last changed its schedule (the repository owner). GitHub pauses schedules after 60 days without commits, so Sentry's uptime monitor also calls `/v1/health` every 20 minutes and opens an issue after 2 failures in a row. With `SENTRY_DSN` set (it is on the live API), server errors (500s) go to Sentry with their request id; without it they are only logged. Not every minute: the free database sleeps when idle, and each check wakes it.
+- **Monitoring:** every 30 minutes [monitor.yml](../.github/workflows/monitor.yml) calls `/v1/health`, then checks that every product's stock adds up with its orders (`npm run check:counts`); a failed run emails whoever last changed its schedule (the repository owner). GitHub pauses schedules after 60 days without commits, so Sentry's uptime monitor also calls `/v1/health` every 20 minutes and opens an issue after 2 failures in a row. With `SENTRY_DSN` set (it is on the live API), server errors (500s) go to Sentry with their request id; without it they are only logged. Not every minute: the free database sleeps when idle, and each check wakes it.
 - **Local copy:** `docker compose up --build` runs the same stack on one machine: PostgreSQL, a one-off setup (migrations, demo data), the API, and nginx serving the web client and forwarding the API paths, as the web project does here.
 
 | Area | Demo now | Production | Add when |
@@ -221,31 +218,12 @@ The live demo is for reviewing, not for production:
 | Infrastructure setup | CLI and dashboard | Terraform or Pulumi | With two or more environments |
 | Data rules | Nightly wipe | Retention rules; in-app account deletion (the app stores require it) | Before the mobile launch |
 
-**Path:** launch on managed platforms (Vercel Pro, Neon paid, managed login, Sentry), which is fastest for one engineer. Move the API into containers on AWS with RDS when the driver-style real-time features or background jobs arrive. The Fastify code does not change.
+**Path:** launch on managed platforms (Vercel Pro, Neon paid, managed login, Sentry), which is fastest for one engineer. Move the API into containers on AWS with RDS when live driver tracking or background jobs arrive. The Fastify code does not change.
 
-## 10. How mobile apps use the API
+## 10. How the phone apps use the API
 
 - **Generated clients.** Swift and Kotlin clients come from `openapi/openapi.json`, the same way the web client's types do.
-- **Weak networks.** Register is `PUT .../registrations/me` and cancel is `DELETE`: both are safe to retry. A retried register returns the existing registration (200), a retried cancel changes nothing (204). A phone that resends on a bad connection never books twice and never sees an error for a booking that worked.
-- **Stable errors.** Apps branch on `code` (`EVENT_FULL`, `EVENT_STARTED`...), never on message text.
+- **Weak signal on a jobsite.** The app makes the order id itself and sends `PUT /v1/orders/{orderId}`. A resend after a dropped connection returns the same order (200) instead of placing a second one. Cancel (`DELETE`) and every driver step (`PUT .../driver`, `.../picked-up`, `.../delivered`) are safe to resend too.
+- **Stable errors.** Apps branch on `code` (`OUT_OF_STOCK`, `JOB_TAKEN`...), never on message text.
 - **Old app versions.** Responses may gain fields and clients ignore unknown ones (SPEC section 6); removing or renaming a field needs `/v2`. Request bodies reject unknown fields, so a typo in an app fails loudly in testing.
-- **Time zones.** Times are UTC on the wire with the event's IANA zone, so each app shows the event's local time correctly anywhere.
-
-## 11. Jobsite supply
-
-The brief's hard part, a limited capacity under a rush, is also the hard part of construction supply. A second flow on the same API shows it, with the same structure: one module (`src/modules/supply`), one SQL transaction per write, a `CHECK` behind each guard, deny-by-default `can()`, and rules S1-S8 with tests named after them (SPEC section 14).
-
-| Who | Can do | `can()` action |
-|---|---|---|
-| Supplier | Publish delivery slots: a time window with a fixed number of deliveries (one per truck) | `slot:create` |
-| Supplier (owner), admin | See a slot's orders: contractor names, items, jobsites, never emails | `slot:list-orders` |
-| Contractor | Order material to a jobsite in a slot, cancel it until a driver takes it, see their own orders | `order:own` |
-| Driver | See open jobs, take one, mark it delivered | `job:work` |
-
-- **The capacity (S1)** is the event pattern again: `UPDATE delivery_slots SET booked_count = booked_count + 1 WHERE booked_count < capacity`, so a truck is never promised to more jobsites than it can reach.
-- **One driver per job (S4)** is one conditional `UPDATE orders SET driver_id = me WHERE status = 'booked' AND driver_id IS NULL`. Ten drivers tapping "Take this job" at once: one gets 200, nine get `409 JOB_TAKEN`. A cancel and a claim at the same moment both re-check `status = 'booked'` after the row lock, so only one of them goes through. The proof page runs this live.
-- **Safe retries for phones on a jobsite (S2):** the app makes the order id itself and sends `PUT /v1/slots/{id}/orders/{orderId}`. A resend after a dropped connection returns the same order instead of booking a second truck.
-- **Privacy (S7):** drivers see the items, the jobsite and the slot, never the contractor; suppliers see names on their own slots only.
-
-**Later:** a real catalog per supplier instead of free-text items, prices and payment, live driver location (the reason to move the API into containers, section 9), photos at delivery, and organizations, so a contractor's whole company sees its orders. Each fits the same pattern: a new rule in the SPEC, a test named after it, then the smallest change.
-
+- **Money.** The server sends cents and totals; the apps only format them.

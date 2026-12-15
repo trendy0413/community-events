@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { ExternalLink, Loader2, Play } from 'lucide-react';
-import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useHealth } from '../api/queries';
 import { ProblemNotice } from '../components/ProblemNotice';
-import { RACE_TESTS_URL, SEAT_SQL_URL, SPEC_URL } from '../links';
+import { RACE_TESTS_URL, SPEC_URL, STOCK_SQL_URL } from '../links';
 import { DriverPanel } from './DriverPanel';
 import { CancelPanel, PermissionsPanel } from './MorePanels';
 import { DatabaseCheck, OutcomeTiles, TimingBars } from './RaceResults';
@@ -21,9 +20,10 @@ export function ProofPage() {
   return (
     <div className="space-y-8">
       <header className="max-w-2xl space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight">Try to overbook it</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Try to oversell it</h1>
         <p className="text-muted-foreground">
-          Every button hits the live server and a real database. Nothing is simulated.
+          Crews all order the last boxes on the shelf at the same moment, and drivers all tap the same job. Every button
+          hits the live server and a real database. Nothing is simulated.
         </p>
       </header>
       <RacePanel onFinished={setLastRace} />
@@ -39,7 +39,7 @@ export function ProofPage() {
         </p>
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           <FooterLink href={RACE_TESTS_URL}>The race tests</FooterLink>
-          <FooterLink href={SEAT_SQL_URL}>The SQL that keeps the last seat safe</FooterLink>
+          <FooterLink href={STOCK_SQL_URL}>The SQL that keeps the last box safe</FooterLink>
           <FooterLink href={SPEC_URL}>The rules (SPEC)</FooterLink>
         </ul>
       </footer>
@@ -77,7 +77,7 @@ function RacePanel({ onFinished }: { onFinished: (race: Race) => void }) {
       const result = await runRace(deps, preset);
       setRace(result);
       setStep('reading');
-      setBack(await readBack(deps, result.eventId));
+      setBack(await readBack(deps, result));
       setStep('done');
       onFinished(result);
     } catch (failure) {
@@ -94,8 +94,8 @@ function RacePanel({ onFinished }: { onFinished: (race: Race) => void }) {
       <CardHeader>
         <CardTitle className="text-xl">{preset?.label ?? 'Race'}</CardTitle>
         <CardDescription>
-          Creates a new event, then sends every registration at the same moment, each as a different person. Then it
-          reads the database back.
+          Puts a new product on the proof store's shelf, then sends every order at the same moment, each from a
+          different crew. Then it reads the database back.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -124,34 +124,30 @@ function RacePanel({ onFinished }: { onFinished: (race: Race) => void }) {
         </div>
 
         <div aria-live="polite" className="space-y-6">
-          {step === 'running' && <p className="text-sm text-muted-foreground">Creating the event and racing…</p>}
+          {step === 'running' && <p className="text-sm text-muted-foreground">Stocking the shelf and racing…</p>}
           {step === 'failed' && <ProblemNotice error={error} action="load" />}
           {race && counts && (
             <>
               <div className="space-y-1">
                 <p className="text-lg font-medium">
-                  Got a seat: <span className="text-success tabular-nums">{counts.seat}</span> · Told full:{' '}
-                  <span className="text-destructive tabular-nums">{counts.full}</span> · Other errors:{' '}
+                  Got a box: <span className="text-success tabular-nums">{counts.box}</span> · Told out of stock:{' '}
+                  <span className="text-destructive tabular-nums">{counts.out}</span> · Other errors:{' '}
                   <span className="tabular-nums">{counts.error}</span>
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {race.attempts.length} requests for {race.capacity} {race.capacity === 1 ? 'seat' : 'seats'} on the
-                  new event{' '}
-                  <Link className="text-primary underline-offset-4 hover:underline" to={`/events/${race.eventId}`}>
-                    {race.title}
-                  </Link>
-                  .
+                  {race.attempts.length} orders for {race.stock} {race.stock === 1 ? 'box' : 'boxes'} of the new product{' '}
+                  <span className="font-medium text-foreground">{race.name}</span>.
                 </p>
               </div>
               <OutcomeTiles attempts={race.attempts} />
-              <TimingBars attempts={race.attempts} timing={timing(race.attempts)} protocol={protocolOf(race.eventId)} />
+              <TimingBars
+                attempts={race.attempts}
+                timing={timing(race.attempts)}
+                protocol={protocolOf(race.attempts[0]?.orderId ?? race.productId)}
+              />
               {step === 'reading' && <p className="text-sm text-muted-foreground">Reading the database back…</p>}
               {back && (
-                <DatabaseCheck
-                  capacity={race.capacity}
-                  readBack={back}
-                  verdict={verdict(race.capacity, counts.seat, back)}
-                />
+                <DatabaseCheck stock={race.stock} readBack={back} verdict={verdict(race.stock, counts.box, back)} />
               )}
               <RawResponses race={race} />
             </>
@@ -184,9 +180,9 @@ function RawResponses({ race }: { race: Race }) {
 }
 
 /** The protocol the browser reports for this race's calls (Resource Timing), or null. */
-function protocolOf(eventId: string): string | null {
+function protocolOf(id: string): string | null {
   const entry = performance
     .getEntriesByType('resource')
-    .find((e): e is PerformanceResourceTiming => e.name.includes(eventId) && 'nextHopProtocol' in e);
+    .find((e): e is PerformanceResourceTiming => e.name.includes(id) && 'nextHopProtocol' in e);
   return entry?.nextHopProtocol || null;
 }

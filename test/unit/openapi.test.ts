@@ -35,24 +35,20 @@ describe('OpenAPI contract', () => {
   it('names each shared schema once and keeps only the ones routes use', async () => {
     const { paths, components } = await contract();
     expect(Object.keys(components.schemas)).toEqual([
-      'AttendeeList',
-      'ChangeCapacityInput',
-      'CreateEventInput',
-      'CreateSlotInput',
-      'Event',
-      'EventList',
+      'CreateProductInput',
       'Health',
       'Job',
       'JobBoard',
-      'MyOrders',
-      'MyRegistrations',
+      'JobsiteInput',
       'Order',
+      'OrderList',
       'PlaceOrderInput',
       'Problem',
-      'Registration',
-      'Slot',
-      'SlotList',
-      'SlotOrders',
+      'Product',
+      'ProductList',
+      'RestockInput',
+      'Store',
+      'StoreList',
       'User',
     ]);
     // Error responses point at the one Problem component instead of each holding a copy.
@@ -71,9 +67,9 @@ describe('OpenAPI contract', () => {
     expect(closed(responses)).toBe(false);
   });
 
-  it('declares the Location header of a created event', async () => {
+  it('declares the Location header of a created product', async () => {
     const { paths } = await contract();
-    const created = (paths['/v1/events'] as { post: { responses: Record<string, { headers?: Record<string, unknown> }> } }).post
+    const created = (paths['/v1/stores/{id}/products'] as { post: { responses: Record<string, { headers?: Record<string, unknown> }> } }).post
       .responses['201'];
     expect(Object.keys(created?.headers ?? {})).toEqual(['Location']);
   });
@@ -85,7 +81,7 @@ describe('finishContract', () => {
     openapi: '3.1.0',
     info: { title: 't', version: '1' },
     paths: {
-      '/v1/events': {
+      '/v1/stores/{id}/products': {
         post: {
           description,
           responses: {
@@ -93,8 +89,6 @@ describe('finishContract', () => {
           },
         },
       },
-      // Every response that gets a declared header must exist.
-      '/v1/slots': { post: { responses: { '201': { description: 'Created' } } } },
     },
     components: { schemas },
   });

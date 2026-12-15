@@ -79,8 +79,8 @@ export async function buildApp(options: AppOptions) {
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('x-request-id', request.id);
-    // Seat counts change every second during a rush; a cached copy would
-    // show a free seat that is already gone (SPEC section 6).
+    // Stock and job status change every second during a rush; a cached copy
+    // would show a box or a job that is already gone (SPEC section 6).
     if (request.url.startsWith('/v1')) reply.header('cache-control', 'no-store');
   });
 
@@ -88,7 +88,7 @@ export async function buildApp(options: AppOptions) {
     openapi: {
       openapi: '3.1.0',
       info: {
-        title: 'Community Events API',
+        title: 'Jobsite Delivery API',
         version: '0.1.0',
         description: 'Contract for docs/SPEC.md. Identity is a dev stub: send a demo user id in X-Dev-User-Id.',
       },
@@ -104,10 +104,10 @@ export async function buildApp(options: AppOptions) {
       },
       security: [{ devUser: [] }],
       tags: [
-        { name: 'events', description: 'Events, their seat counts and their capacity' },
-        { name: 'registrations', description: 'Register and cancel. Both are safe to retry.' },
         { name: 'users', description: 'The signed-in user, and every user for admins' },
-        { name: 'supply', description: 'Jobsite supply: delivery slots, orders and delivery jobs (SPEC section 14)' },
+        { name: 'stores', description: 'Independent trade suppliers near a jobsite, and their catalogs with stock' },
+        { name: 'orders', description: 'Order to a jobsite, cancel, and the store confirming or declining. Safe to retry.' },
+        { name: 'jobs', description: 'Delivery jobs: exactly one driver takes each, picks it up and delivers it' },
         { name: 'health', description: 'Is the API up, and can it reach the database? No identity needed.' },
       ],
     },

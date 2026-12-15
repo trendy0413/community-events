@@ -1,23 +1,23 @@
 import { as, unwrap } from '../api/client';
 import type { DemoPerson } from '../demo/people';
-import { type Attempt, type RaceDeps, register } from './race';
+import { type Attempt, order, type Race, type RaceDeps } from './race';
 
-// Panel 2: on the event of the last race, cancel one seat twice, then let
-// everyone who was told "full" try again at once. Each step records the
-// server's answer and the event's count read back afterwards.
+// Panel 2: on the product of the last race, one crew cancels its order
+// twice, then every crew that was told "out of stock" tries again at once.
+// Each step records the server's answers and the shelf read back afterwards.
 
 export interface CancelStep {
   label: string;
   /** The answers to this step's calls, as "204" or "201 × 1, 409 × 39". */
   answers: string;
-  /** The event's registeredCount read back after the step. */
-  countAfter: number;
+  /** The product's stock read back after the step. */
+  stockAfter: number;
 }
 
-export async function cancelAs(deps: RaceDeps, eventId: string, person: DemoPerson): Promise<number> {
+export async function cancelAs(deps: RaceDeps, orderId: string, person: DemoPerson): Promise<number> {
   try {
-    const { response } = await deps.api.DELETE('/v1/events/{id}/registrations/me', {
-      params: { path: { id: eventId } },
+    const { response } = await deps.api.DELETE('/v1/orders/{orderId}', {
+      params: { path: { orderId } },
       ...as(person.id),
     });
     return response.status;
@@ -26,11 +26,14 @@ export async function cancelAs(deps: RaceDeps, eventId: string, person: DemoPers
   }
 }
 
-export async function countOf(deps: RaceDeps, eventId: string): Promise<number> {
-  const event = await unwrap(
-    deps.api.GET('/v1/events/{id}', { params: { path: { id: eventId } }, ...as(deps.organizer.id) }),
+export async function stockOf(deps: RaceDeps, race: Pick<Race, 'productId' | 'name'>): Promise<number> {
+  const catalog = await unwrap(
+    deps.api.GET('/v1/stores/{id}/products', {
+      params: { path: { id: deps.storeId }, query: { q: race.name, limit: 50 } },
+      ...as(deps.supplier.id),
+    }),
   );
-  return event.registeredCount;
+  return catalog.products.find((p) => p.id === race.productId)?.stock ?? -1;
 }
 
 /** "201 × 1, 409 × 39": how many calls got each status, in status order. */
@@ -43,16 +46,20 @@ export function summarize(statuses: number[]): string {
     .join(', ');
 }
 
-export async function cancelOnce(deps: RaceDeps, eventId: string, person: DemoPerson): Promise<CancelStep> {
-  const status = await cancelAs(deps, eventId, person);
-  return { label: `${person.name} cancels`, answers: summarize([status]), countAfter: await countOf(deps, eventId) };
+export async function cancelOnce(deps: RaceDeps, race: Race, holder: Attempt): Promise<CancelStep> {
+  const status = await cancelAs(deps, holder.orderId, holder.person);
+  return {
+    label: `${holder.person.name} cancels`,
+    answers: summarize([status]),
+    stockAfter: await stockOf(deps, race),
+  };
 }
 
-export async function retryFull(deps: RaceDeps, eventId: string, told: DemoPerson[]): Promise<CancelStep> {
-  const attempts: Attempt[] = await Promise.all(told.map((person) => register(deps, eventId, person)));
+export async function retryOut(deps: RaceDeps, race: Race, told: DemoPerson[]): Promise<CancelStep> {
+  const attempts: Attempt[] = await Promise.all(told.map((person) => order(deps, race.productId, person)));
   return {
-    label: `The ${told.length} who were told "full" try again at once`,
+    label: `The ${told.length} who were told "out of stock" try again at once`,
     answers: summarize(attempts.map((a) => a.status)),
-    countAfter: await countOf(deps, eventId),
+    stockAfter: await stockOf(deps, race),
   };
 }

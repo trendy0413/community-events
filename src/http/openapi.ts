@@ -14,18 +14,15 @@ const SCHEMA_REF = /"\$ref":"#\/components\/schemas\/([^"\\]+)"/g;
  * only the body of a response. Keyed by "METHOD path status".
  */
 const RESPONSE_HEADERS: Record<string, Json> = {
-  'post /v1/events 201': {
-    Location: { description: 'Path of the new event, for example /v1/events/{id}', schema: { type: 'string' } },
-  },
-  'post /v1/slots 201': {
-    Location: { description: 'Path of the new slot, for example /v1/slots/{id}', schema: { type: 'string' } },
+  'post /v1/stores/{id}/products 201': {
+    Location: { description: 'Path of the new product, for example /v1/products/{id}', schema: { type: 'string' } },
   },
 };
 
 /**
  * Builds the contract's components. A schema named with `.meta({ id })`
  * becomes one shared component, so generated clients get types such as
- * `Event` and `Problem` instead of a separate anonymous copy per response.
+ * `Order` and `Problem` instead of a separate anonymous copy per response.
  */
 export const transformObject: SwaggerTransformObject = (document) => finishContract(jsonSchemaTransformObject(document));
 

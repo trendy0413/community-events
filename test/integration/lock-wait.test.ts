@@ -1,14 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DomainError } from '../../src/http/errors.js';
-import { insertActiveRegistration, takeSeat } from '../../src/modules/registrations/repository.js';
-import { register } from '../../src/modules/registrations/service.js';
-import { createEvent, createUser, seatCounts, testDb } from './helpers.js';
+import { insertLines, insertOrder, takeStock } from '../../src/modules/orders/repository.js';
+import { placeOrder } from '../../src/modules/orders/service.js';
+import { createShelf, createUser, orderOf, stockCounts, testDb } from './helpers.js';
 
-// How the last seat stays safe (SPEC section 8), shown step by step: booking
-// A takes the last seat and holds its transaction open; booking B must wait
-// on the event row, and only then learn whether the seat is still there.
-// The race tests show the totals; these show the wait itself.
+// How the last box stays safe (SPEC section 8), shown step by step: order A
+// takes the last box and holds its transaction open; order B must wait on
+// the product row, and only then learn whether the box is still there. The
+// race tests show the totals; these show the wait itself.
 
 const db = testDb();
 afterAll(() => db.destroy());
@@ -16,10 +17,10 @@ afterAll(() => db.destroy());
 const WAIT_LIMIT_MS = 15_000;
 
 /**
- * Booking A: the same steps as the register service, on one connection,
+ * Order A: the same first steps as the order service, on one connection,
  * left uncommitted until `finish` is called.
  */
-async function holdLastSeat(eventId: string, attendeeId: string) {
+async function holdLastBox(storeId: string, productId: string, contractorId: string) {
   let finish: (commit: boolean) => void = () => undefined;
   const decided = new Promise<boolean>((resolve) => (finish = resolve));
   let pid = 0;
@@ -30,8 +31,11 @@ async function holdLastSeat(eventId: string, attendeeId: string) {
     .transaction()
     .execute(async (trx) => {
       pid = (await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid`.execute(trx)).rows[0]?.pid ?? 0;
-      await insertActiveRegistration(trx, eventId, attendeeId);
-      expect(await takeSeat(trx, eventId)).toBe(true);
+      const orderId = randomUUID();
+      await insertOrder(trx, orderId, contractorId, orderOf(storeId, productId), 3500);
+      const price = await takeStock(trx, storeId, productId, 1);
+      expect(price).not.toBeNull();
+      await insertLines(trx, orderId, [{ order_id: orderId, product_id: productId, quantity: 1, unit_price_cents: price ?? 0 }]);
       ready();
       // Throwing rolls the transaction back.
       if (!(await decided)) throw new RolledBack();
@@ -39,7 +43,7 @@ async function holdLastSeat(eventId: string, attendeeId: string) {
     .catch((error: unknown) => {
       if (!(error instanceof RolledBack)) throw error;
     });
-  // If booking A fails before it holds the seat, fail now instead of waiting.
+  // If order A fails before it holds the box, fail now instead of waiting.
   await Promise.race([holding, done]);
   return { pid: () => pid, finish, done };
 }
@@ -58,57 +62,35 @@ async function waitUntilBlockedBy(pid: number): Promise<void> {
   }
 }
 
-describe('lock wait on the last seat', () => {
-  it('R1 a second booking waits for the first and is told full when the first commits', async () => {
-    const event = await createEvent(db, await createUser(db, ['organizer']), { capacity: 1 });
+describe('lock wait on the last box', () => {
+  it('R1 a second order waits for the first and is told out of stock when the first commits', async () => {
+    const { storeId, productId } = await createShelf(db, 1);
     const [a, b] = [await createUser(db), await createUser(db)];
 
-    const first = await holdLastSeat(event, a);
-    const second = register(db, event, b).then(
-      () => 'seat',
+    const first = await holdLastBox(storeId, productId, a);
+    const second = placeOrder(db, randomUUID(), b, orderOf(storeId, productId)).then(
+      () => 'box',
       (error: unknown) => (error instanceof DomainError ? error.code : String(error)),
     );
     await waitUntilBlockedBy(first.pid());
     first.finish(true);
     await first.done;
 
-    expect(await second).toBe('EVENT_FULL');
-    expect(await seatCounts(db, event)).toEqual({ registeredCount: 1, activeRows: 1 });
+    expect(await second).toBe('OUT_OF_STOCK');
+    expect(await stockCounts(db, productId)).toEqual({ stock: 0, held: 1, received: 1 });
   });
 
-  it('R4 a booking that waits on a lock past the start is rejected', async () => {
-    const [organizer, a, b] = [await createUser(db, ['organizer']), await createUser(db), await createUser(db)];
-    // Two seats, so only the start time can stop the second booking. The
-    // start leaves time for both bookings to begin, even on a remote database.
-    const startsAt = new Date(Date.now() + 6000);
-    const event = await createEvent(db, organizer, { capacity: 2, startsAt });
-
-    const first = await holdLastSeat(event, a);
-    const second = register(db, event, b).then(
-      () => 'seat',
-      (error: unknown) => (error instanceof DomainError ? error.code : String(error)),
-    );
-    await waitUntilBlockedBy(first.pid());
-    // The second booking's transaction began before the start; its check runs after.
-    await new Promise((resolve) => setTimeout(resolve, Math.max(startsAt.getTime() - Date.now() + 500, 0)));
-    first.finish(true);
-    await first.done;
-
-    expect(await second).toBe('EVENT_STARTED');
-    expect(await seatCounts(db, event)).toEqual({ registeredCount: 1, activeRows: 1 });
-  });
-
-  it('R1 a second booking waits for the first and gets the seat when the first rolls back', async () => {
-    const event = await createEvent(db, await createUser(db, ['organizer']), { capacity: 1 });
+  it('R1 a second order waits for the first and gets the box when the first rolls back', async () => {
+    const { storeId, productId } = await createShelf(db, 1);
     const [a, b] = [await createUser(db), await createUser(db)];
 
-    const first = await holdLastSeat(event, a);
-    const second = register(db, event, b);
+    const first = await holdLastBox(storeId, productId, a);
+    const second = placeOrder(db, randomUUID(), b, orderOf(storeId, productId));
     await waitUntilBlockedBy(first.pid());
     first.finish(false);
     await first.done;
 
     expect((await second).created).toBe(true);
-    expect(await seatCounts(db, event)).toEqual({ registeredCount: 1, activeRows: 1 });
+    expect(await stockCounts(db, productId)).toEqual({ stock: 0, held: 1, received: 1 });
   });
 });

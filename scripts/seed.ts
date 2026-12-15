@@ -4,8 +4,8 @@ import { seed } from '../src/db/seed.js';
 
 const db = createDb(loadConfig().databaseUrl);
 try {
-  const { people, events, slots } = await seed(db);
-  console.log(`Seeded ${people} people, ${events} events and ${slots} delivery slots.`);
+  const { people, stores, products } = await seed(db);
+  console.log(`Seeded ${people} people, ${stores} stores and ${products} products.`);
 } finally {
   await db.destroy();
 }
