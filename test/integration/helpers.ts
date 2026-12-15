@@ -37,10 +37,11 @@ export async function createStore(
   db: Db,
   supplierId: string,
   at: { lat: number; lng: number } = { lat: 33.45, lng: -112.07 },
+  storeId?: string,
 ): Promise<string> {
   const { id } = await db
     .insertInto('stores')
-    .values({ supplier_id: supplierId, name: 'Test yard', address: '1 Test St', ...at })
+    .values({ ...(storeId ? { id: storeId } : {}), supplier_id: supplierId, name: 'Test yard', address: '1 Test St', ...at })
     .returning('id')
     .executeTakeFirstOrThrow();
   return id;

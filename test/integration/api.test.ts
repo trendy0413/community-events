@@ -118,9 +118,12 @@ describe('stores near a jobsite (R11)', () => {
     const supplier = await createUser(db, ['supplier']);
     // Somewhere no other test puts a store, so only these three are near.
     const jobsite = { lat: -41.29, lng: 174.78 };
-    const far = await createStore(db, supplier, { lat: -41.29, lng: 175.2 });
-    const near = await createStore(db, supplier, { lat: -41.3, lng: 174.78 });
-    const middle = await createStore(db, supplier, { lat: -41.29, lng: 174.9 });
+    // Ids in the opposite order to the distances, so the id tie-breaker alone
+    // can never put them in the right order.
+    const [farId, middleId, nearId] = [randomUUID(), randomUUID(), randomUUID()].sort();
+    const far = await createStore(db, supplier, { lat: -41.29, lng: 175.2 }, farId);
+    const near = await createStore(db, supplier, { lat: -41.3, lng: 174.78 }, nearId);
+    const middle = await createStore(db, supplier, { lat: -41.29, lng: 174.9 }, middleId);
 
     const res = await call('GET', `/v1/stores?lat=${jobsite.lat}&lng=${jobsite.lng}&limit=3`, await createUser(db));
 
