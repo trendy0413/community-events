@@ -28,7 +28,7 @@ services:
   # the database `npm run db:up` starts too: data made there by hand is replaced.
   setup:
     build: .
-    image: community-events-api:local
+    image: jobsite-delivery-api:local
     # demo:reset applies the migrations first.
     command: ["npm", "run", "demo:reset"]
     environment:
@@ -40,7 +40,7 @@ services:
   api:
     # The same image as setup; the second build comes from the cache.
     build: .
-    image: community-events-api:local
+    image: jobsite-delivery-api:local
     environment:
       DATABASE_URL: *database-url
       LOG_LEVEL: info

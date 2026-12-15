@@ -4,7 +4,7 @@ On-demand supply delivery for construction crews. A foreman who runs out of scre
 
 This repository holds the REST API (Fastify + PostgreSQL), a web client that covers all three sides, and a "Try to oversell it" page that races many orders at one shelf on the live database.
 
-**Live demo** (fake data, nothing to install, reset every night): [web client](https://community-events-web.vercel.app) · [Try to oversell it](https://community-events-web.vercel.app/proof) · [API docs](https://community-events-web.vercel.app/docs)
+**Live demo** (fake data, nothing to install, reset every night): [web client](https://jobsite-delivery-web.vercel.app) · [Try to oversell it](https://jobsite-delivery-web.vercel.app/proof) · [API docs](https://jobsite-delivery-web.vercel.app/docs)
 
 ## The flow
 

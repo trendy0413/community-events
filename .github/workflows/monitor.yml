@@ -22,7 +22,7 @@ jobs:
     steps:
       - name: /v1/health answers 200
         env:
-          URL: https://community-events-web.vercel.app/v1/health
+          URL: https://jobsite-delivery-web.vercel.app/v1/health
         run: |
           # A sleeping database can take a few seconds to wake.
           for attempt in 1 2 3 4 5; do

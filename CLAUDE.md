@@ -1,4 +1,4 @@
-# community-events: guide for coding agents
+# jobsite-delivery: guide for coding agents
 
 On-demand jobsite supply delivery: a Fastify + PostgreSQL REST API, plus a React web client in `web/`.
 Business rules (R1-R12, W1-W6, monitoring O1-O3) and the API contract live in `docs/SPEC.md`. Read it before changing behavior.

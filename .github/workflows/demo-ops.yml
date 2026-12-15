@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SMOKE_URL: https://community-events-web.vercel.app
+      SMOKE_URL: https://jobsite-delivery-web.vercel.app
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

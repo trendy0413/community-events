@@ -1,5 +1,5 @@
 {
-  "name": "community-events-web",
+  "name": "jobsite-delivery-web",
   "version": "0.1.0",
   "private": true,
   "description": "Web client and proof page for the jobsite delivery API. Holds no business rules (SPEC W1).",
