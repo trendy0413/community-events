@@ -5,10 +5,10 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/v1/:path*", "destination": "https://community-events-rho.vercel.app/v1/:path*" },
-    { "source": "/docs", "destination": "https://community-events-rho.vercel.app/docs" },
-    { "source": "/docs/:path*", "destination": "https://community-events-rho.vercel.app/docs/:path*" },
-    { "source": "/openapi.json", "destination": "https://community-events-rho.vercel.app/openapi.json" },
+    { "source": "/v1/:path*", "destination": "https://jobsite-delivery-api.vercel.app/v1/:path*" },
+    { "source": "/docs", "destination": "https://jobsite-delivery-api.vercel.app/docs" },
+    { "source": "/docs/:path*", "destination": "https://jobsite-delivery-api.vercel.app/docs/:path*" },
+    { "source": "/openapi.json", "destination": "https://jobsite-delivery-api.vercel.app/openapi.json" },
     { "source": "/(.*)", "destination": "/index.html" }
   ],
   "headers": [
