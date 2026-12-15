@@ -2,18 +2,19 @@
 # (migrations and fresh demo data), the API and the web client. Only Docker is
 # needed. `npm run db:up` still starts the database alone for local work.
 #
-# Local use only: the values below are not secrets, and every port is bound
-# to the host's loopback, because the API runs the dev identity stub.
+# Local use only: every port is bound to the host's loopback, because the API
+# runs the dev identity stub. The database needs no password for the same
+# reason; only this machine can reach it.
 
-x-database-url: &database-url postgres://community_events:community_events@db:5432/community_events
+x-database-url: &database-url postgres://community_events@db:5432/community_events
 
 services:
   db:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: community_events
-      POSTGRES_PASSWORD: community_events
       POSTGRES_DB: community_events
+      POSTGRES_HOST_AUTH_METHOD: trust
     ports:
       # Below 49152: Windows often reserves ports above it.
       - "127.0.0.1:15432:5432"

@@ -139,8 +139,8 @@ Every `/v1` response sends `Cache-Control: no-store`, so stock is never cached b
 {
   "id": "8b2d…",
   "status": "confirmed",
-  "store": { "id": "…", "name": "Rivera Lumber & Supply", "address": "2150 W Buckeye Rd, Phoenix, AZ" },
-  "contractor": { "id": "…", "name": "Carla Nguyen" },
+  "store": { "id": "…", "name": "Buckeye Lumber & Supply", "address": "2150 W Buckeye Rd, Phoenix, AZ" },
+  "contractor": { "id": "…", "name": "Contractor A" },
   "jobsite": { "address": "3120 N 24th St, Phoenix, AZ", "lat": 33.4842, "lng": -112.0302 },
   "lines": [{ "productId": "…", "name": "Drywall screws 1-5/8 in", "unit": "box of 1,000", "quantity": 2, "unitPriceCents": 2297 }],
   "itemsCents": 4594,

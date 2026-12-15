@@ -51,6 +51,7 @@ npm run dev        # API on http://localhost:3000, Swagger UI on http://localhos
 ```
 
 - **No Docker?** Put the connection string of any PostgreSQL 16 database in a `.env` file (see [.env.example](.env.example)) and skip `npm run db:up`.
+- **The local database has no password.** It only listens on this machine's loopback. A database volume made by an older checkout still asks for one: run `docker compose down --volumes` once, then `npm run db:up` again.
 - **Web client:** `npm --prefix web install`, then `npm --prefix web run dev` (http://localhost:5173, forwards `/v1` to the API).
 - **Tests:** `npm test` (unit and integration; without a database it stops in seconds with a clear message and never skips), `npm run lint`, `npm run typecheck`, `npm run mutants`, and `npm --prefix web test`.
 

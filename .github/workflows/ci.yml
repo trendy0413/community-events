@@ -21,8 +21,8 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_USER: community_events
-          POSTGRES_PASSWORD: community_events
           POSTGRES_DB: community_events
+          POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
         options: >-
@@ -31,8 +31,8 @@ jobs:
           --health-timeout 5s
           --health-retries 20
     env:
-      # CI-only database in a throwaway container; not a secret.
-      DATABASE_URL: postgres://community_events:community_events@localhost:5432/community_events
+      # CI-only database in a throwaway container, with no password.
+      DATABASE_URL: postgres://community_events@localhost:5432/community_events
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -114,7 +114,7 @@ jobs:
       - name: Count check against the compose database (O3)
         run: npm run check:counts
         env:
-          DATABASE_URL: postgres://community_events:community_events@127.0.0.1:15432/community_events
+          DATABASE_URL: postgres://community_events@127.0.0.1:15432/community_events
       - name: Container logs
         if: failure()
         run: docker compose logs --no-color

@@ -118,7 +118,7 @@ export function StartPage() {
                             continueAs(person.id, person.startAt);
                           }}
                         >
-                          Continue as {person.name.split(' ')[0]}
+                          Continue as {person.name}
                         </Button>
                       </CardFooter>
                     </Card>

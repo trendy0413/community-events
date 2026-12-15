@@ -103,8 +103,8 @@ export function PermissionsPanel() {
         otherSupplier: proof.otherSupplier,
         // The proof contractor, so no real person's order list fills up.
         contractor: proof.contractor,
-        // Admin calls here are reads or refusals, so acting as Ada changes nothing.
-        admin: personByEmail('ada@example.com'),
+        // Admin calls here are reads or refusals, so acting as the demo admin changes nothing.
+        admin: personByEmail('admin@example.com'),
       });
       setCells(result.cells);
     } catch (failure) {

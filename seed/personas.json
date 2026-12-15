@@ -2,56 +2,56 @@
   "people": [
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000009",
-      "name": "Carla Nguyen",
-      "email": "carla@example.com",
+      "name": "Contractor A",
+      "email": "contractor-a@example.com",
       "roles": [
         "contractor"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000014",
-      "name": "Marco Diaz",
-      "email": "marco@example.com",
+      "name": "Contractor B",
+      "email": "contractor-b@example.com",
       "roles": [
         "contractor"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000008",
-      "name": "Sam Rivera",
-      "email": "sam@example.com",
+      "name": "Supplier A",
+      "email": "supplier-a@example.com",
       "roles": [
         "supplier"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000012",
-      "name": "Priya Shah",
-      "email": "priya@example.com",
+      "name": "Supplier B",
+      "email": "supplier-b@example.com",
       "roles": [
         "supplier"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000010",
-      "name": "Dev Patel",
-      "email": "dev@example.com",
+      "name": "Driver A",
+      "email": "driver-a@example.com",
       "roles": [
         "driver"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000011",
-      "name": "Dana Lee",
-      "email": "dana@example.com",
+      "name": "Driver B",
+      "email": "driver-b@example.com",
       "roles": [
         "driver"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000005",
-      "name": "Ada Brooks",
-      "email": "ada@example.com",
+      "name": "Admin",
+      "email": "admin@example.com",
       "roles": [
         "admin"
       ]
@@ -61,7 +61,7 @@
     {
       "id": "5b1c0e2a-7b3d-4e00-9b05-000000000001",
       "supplierId": "0d3c2f6e-1a1b-4c00-8a01-000000000008",
-      "name": "Rivera Lumber & Supply",
+      "name": "Buckeye Lumber & Supply",
       "address": "2150 W Buckeye Rd, Phoenix, AZ",
       "lat": 33.4365,
       "lng": -112.1063,

@@ -14,8 +14,8 @@ const idOf = (email: string) => {
   if (!person) throw new Error(`smoke: seed file has no ${email}`);
   return person.id;
 };
-const ADMIN = idOf('ada@example.com');
-const CONTRACTOR = idOf('carla@example.com');
+const ADMIN = idOf('admin@example.com');
+const CONTRACTOR = idOf('contractor-a@example.com');
 
 const problems: string[] = [];
 const check = (ok: boolean, message: string) => {

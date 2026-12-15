@@ -19,25 +19,25 @@ interface Persona extends DemoPerson {
 }
 
 const GUIDE: Record<string, Pick<Persona, 'tryThis' | 'startAt'>> = {
-  'carla@example.com': {
+  'contractor-a@example.com': {
     tryThis: 'Foreman on a garage addition. Finds the nearest yard, orders screws, follows the delivery.',
     startAt: '/order',
   },
-  'marco@example.com': {
-    tryThis: 'Another contractor, on a kitchen remodel. Race Carla for the last box.',
+  'contractor-b@example.com': {
+    tryThis: 'Another contractor, on a kitchen remodel. Race Contractor A for the last box.',
     startAt: '/order',
   },
-  'sam@example.com': {
-    tryThis: 'Runs Rivera Lumber & Supply. Confirms or declines orders, restocks.',
+  'supplier-a@example.com': {
+    tryThis: 'Runs Buckeye Lumber & Supply. Confirms or declines orders, restocks.',
     startAt: '/store',
   },
-  'priya@example.com': {
-    tryThis: "Runs two Desert Supply stores. Try to answer one of Sam's orders.",
+  'supplier-b@example.com': {
+    tryThis: "Runs two Desert Supply stores. Try to answer one of Supplier A's orders.",
     startAt: '/store',
   },
-  'dev@example.com': { tryThis: 'Driver. Takes confirmed jobs, picks them up, delivers them.', startAt: '/jobs' },
-  'dana@example.com': { tryThis: 'Another driver. Race Dev for an open job.', startAt: '/jobs' },
-  'ada@example.com': {
+  'driver-a@example.com': { tryThis: 'Driver. Takes confirmed jobs, picks them up, delivers them.', startAt: '/jobs' },
+  'driver-b@example.com': { tryThis: 'Another driver. Race Driver A for an open job.', startAt: '/jobs' },
+  'admin@example.com': {
     tryThis: "Admin. Sees every user and every store's orders. Changes nothing.",
     startAt: '/admin',
   },
