@@ -1,0 +1,122 @@
+[
+  {
+    "id": "M1",
+    "rule": "R1",
+    "breaks": "an order no longer checks that the stock is on the shelf",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .where('stock', '>=', quantity)\n",
+    "replace": "",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R1 "
+  },
+  {
+    "id": "M2",
+    "rule": "R2",
+    "breaks": "a resent order is inserted again instead of found",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .onConflict((oc) => oc.column('id').doNothing())\n",
+    "replace": "",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R2 "
+  },
+  {
+    "id": "M3",
+    "rule": "R3",
+    "breaks": "cancel puts stock back even when nothing was cancelled",
+    "file": "src/modules/orders/service.ts",
+    "find": "      if (await cancelOpenOrder(trx, orderId, contractorId)) {\n        await returnStock(trx, orderId);\n        return { cancelled: true };\n      }\n",
+    "replace": "      const changed = await cancelOpenOrder(trx, orderId, contractorId);\n      await returnStock(trx, orderId);\n      if (changed) return { cancelled: true };\n",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R3 "
+  },
+  {
+    "id": "M4",
+    "rule": "R4",
+    "breaks": "a claim no longer checks that nobody has the job",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .where('status', '=', 'confirmed')\n    .where('driver_id', 'is', null)\n",
+    "replace": "    .where('status', 'in', ['confirmed', 'claimed'])\n",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R4 "
+  },
+  {
+    "id": "M5",
+    "rule": "R4",
+    "breaks": "a driver can take an order the store has not confirmed",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .where('status', '=', 'confirmed')\n    .where('driver_id', 'is', null)\n",
+    "replace": "    .where('status', 'in', ['placed', 'confirmed'])\n    .where('driver_id', 'is', null)\n",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R4 "
+  },
+  {
+    "id": "M6",
+    "rule": "R5",
+    "breaks": "any driver can pick up a job",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .where('driver_id', '=', driverId)\n    .where('status', '=', 'claimed')\n",
+    "replace": "    .where('status', '=', 'claimed')\n",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R5 "
+  },
+  {
+    "id": "M7",
+    "rule": "R6",
+    "breaks": "any supplier may change any store's catalog",
+    "file": "src/auth/policy.ts",
+    "find": "      return has('supplier') && owns;\n",
+    "replace": "      return has('supplier');\n",
+    "tests": [
+      "test/integration/api.test.ts"
+    ],
+    "pattern": "R6 "
+  },
+  {
+    "id": "M8",
+    "rule": "R11",
+    "breaks": "stores are no longer sorted by distance",
+    "file": "src/modules/stores/repository.ts",
+    "find": "      .orderBy(distance)\n",
+    "replace": "",
+    "tests": [
+      "test/integration/api.test.ts"
+    ],
+    "pattern": "R11 "
+  },
+  {
+    "id": "M9",
+    "rule": "R12",
+    "breaks": "the items total ignores the quantity",
+    "file": "src/modules/orders/repository.ts",
+    "find": "sum + line.quantity * line.unit_price_cents",
+    "replace": "sum + line.unit_price_cents",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R12 "
+  },
+  {
+    "id": "M10",
+    "rule": "O3",
+    "breaks": "the stock check counts cancelled orders as holding stock",
+    "file": "src/db/count-drift.ts",
+    "find": "FILTER (WHERE o.status NOT IN ('cancelled', 'declined'))",
+    "replace": "FILTER (WHERE o.status <> 'declined')",
+    "tests": [
+      "test/integration/count-drift.test.ts"
+    ],
+    "pattern": "O3 "
+  }
+]

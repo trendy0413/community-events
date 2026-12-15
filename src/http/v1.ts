@@ -1,0 +1,18 @@
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { registerDevIdentity } from '../auth/devAuth.js';
+import type { Db } from '../db/client.js';
+import { orderRoutes } from '../modules/orders/routes.js';
+import { storeRoutes } from '../modules/stores/routes.js';
+import { userRoutes } from '../modules/users/routes.js';
+
+/**
+ * Everything under /v1 that needs an identity. The identity check is added in
+ * this plugin scope, so it runs before every route registered here (R8).
+ * /v1/health needs no identity and is registered outside this scope.
+ */
+export const v1Routes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
+  registerDevIdentity(app, db);
+  await app.register(userRoutes, { db });
+  await app.register(storeRoutes, { db });
+  await app.register(orderRoutes, { db });
+};
