@@ -1,7 +1,7 @@
 # community-events: guide for coding agents
 
-Event registration platform: a Fastify + PostgreSQL REST API, plus a React web client in `web/`.
-Business rules (R1-R10, the supply flow's S1-S8, W1-W6, monitoring O1-O3) and the API contract live in `docs/SPEC.md`. Read it before changing behavior.
+On-demand jobsite supply delivery: a Fastify + PostgreSQL REST API, plus a React web client in `web/`.
+Business rules (R1-R12, W1-W6, monitoring O1-O3) and the API contract live in `docs/SPEC.md`. Read it before changing behavior.
 
 ## Commands
 
@@ -11,10 +11,10 @@ npm install
 npm --prefix web install   # web client dependencies
 npm run db:up              # PostgreSQL 16 in Docker on localhost:15432 (or set DATABASE_URL to any PostgreSQL 16)
 npm run migrate            # apply migrations/*.sql
-npm run seed               # demo people and events
+npm run seed               # demo people, stores, catalogs and orders
 npm run demo:reset         # wipe and re-seed; refuses a database with people outside the seed file
 npm run smoke              # check a running server from outside (SMOKE_URL, default the local API)
-npm run check:counts       # O3: every stored count equals its rows; exits 1 if not (the monitor workflow runs it)
+npm run check:counts       # O3: every product's stock adds up with its orders; exits 1 if not (the monitor workflow runs it)
 npm run dev                # API on http://localhost:3000, Swagger UI at /docs
 npm test                   # all tests; without PostgreSQL it stops within seconds with a "needs PostgreSQL 16" message (it never skips)
 npm run test:unit          # tests that need no database
@@ -39,15 +39,15 @@ src/http/app.ts          buildApp(): plugins, routes, error handler (used by tes
 src/server.ts            starts the server; also the entry file Vercel detects
 src/config.ts            reads and checks environment variables
 src/db/                  pg pool and Kysely instance, table types, migration runner, seed
-seed/personas.json       fixed fake demo people, the proof crowd and events
+seed/personas.json       fixed fake demo people, stores, orders and the proof crowd
 src/auth/devAuth.ts      dev identity stub (X-Dev-User-Id header)
 src/auth/policy.ts       can(actor, action, resource), deny by default
 src/http/errors.ts       domain errors -> application/problem+json
-src/http/schemas.ts      shared Zod schemas (problem shape, event id param, list limit)
+src/http/schemas.ts      shared Zod schemas (problem shape, text, latitude and longitude, list limit)
 src/http/openapi.ts      OpenAPI components: schemas named with .meta({ id }), unused ones dropped
 src/http/v1.ts           the /v1 scope: identity check, then the module routes
 src/observability/       Sentry start-up (only src/server.ts imports it; tests pass their own reporter)
-src/db/count-drift.ts    the O3 count check
+src/db/count-drift.ts    the O3 stock check
 src/modules/<feature>/   routes.ts, service.ts, repository.ts, schemas.ts
 migrations/*.sql         schema changes, add-only
 Dockerfile, docker-compose.yml   the one-command local stack; web/Dockerfile and web/nginx.conf serve the client
@@ -62,11 +62,12 @@ web/                     React client; has its own CLAUDE.md
 
 ## Invariants (never break)
 
-- **R1 seat limit lives in SQL:** `UPDATE events ... WHERE registered_count < capacity`, backed by `CHECK (registered_count BETWEEN 0 AND capacity)`. Never count rows and then insert.
-- `registered_count` changes only in the registrations module (`src/modules/registrations/`), inside a transaction that its service opens. Cancel lowers it only when a registration row actually changed (R3).
-- Registrations are never deleted. Their foreign keys use `ON DELETE RESTRICT`, so no delete can change the seat count behind the registration service. The same holds for orders (SPEC section 14). Only the demo reset and the test setup empty tables, all of them in one `TRUNCATE`; never empty one alone.
-- The same for the jobsite supply flow (SPEC section 14): `delivery_slots.booked_count` changes only in `src/modules/supply/`, inside the service's transactions, guarded by `booked_count < capacity` and its `CHECK`; a delivery job is taken by one conditional `UPDATE ... WHERE driver_id IS NULL`.
-- Lock order in every transaction: the registration (or order) row first, then the event (or slot) row.
+- **R1 stock limit lives in SQL:** `UPDATE products SET stock = stock - $qty WHERE ... AND stock >= $qty`, backed by `CHECK (stock BETWEEN 0 AND stock_received)`. Never read the stock and then write it.
+- `products.stock` goes down or back up only in the orders module (`src/modules/orders/`), inside a transaction that its service opens. Cancel and decline put stock back only when the order row actually changed (R3). Restock (stores module) raises `stock` and `stock_received` together.
+- Orders and order lines are never deleted. Their foreign keys use `ON DELETE RESTRICT`, so no delete can change the stock behind the order service. Only the demo reset and the test setup empty tables, all of them in one `TRUNCATE`; never empty one alone.
+- A delivery job is taken by one conditional `UPDATE orders ... WHERE status = 'confirmed' AND driver_id IS NULL`.
+- Prices and the delivery fee are computed on the server (R12); line prices are copied when the order is placed.
+- Lock order in every transaction: the order row first, then its products in product id order.
 - Every `/v1` route except `/v1/health` goes through `can()`. The acting user comes from the identity header, never from the body.
 - Errors use the problem+json shape and the codes in SPEC section 7.
 - `web/` holds no business rules (W1).
@@ -83,7 +84,7 @@ Before saying any task is done, run `/verify`. Each commit must pass all checks 
 - Integration tests use their own database (`<dev database>_test`, created automatically, or `TEST_DATABASE_URL`) and empty it at the start. They never touch the dev data in `DATABASE_URL`.
 - Database tests run on real PostgreSQL. Never use SQLite, PGlite or mocks for concurrency tests: they run writes one at a time, so a race test would pass for the wrong reason.
 - Race tests: the pool must be larger than the number of parallel calls. Assert totals (successes, failures, final counts), never timing.
-- Every race test ends by checking that `registered_count` equals the number of active rows for that event.
+- Every race test ends by checking that each product's stock plus what open orders hold equals its `stock_received`.
 - Never weaken, skip or delete a test to make a change pass. Fix the cause.
 
 ## Code style

@@ -11,10 +11,11 @@ You review one change in this repository. You never edit files, and you have no 
 3. Check each point:
    - Every behavior change has a SPEC rule, and a test whose name starts with that rule ID.
    - No test was weakened, skipped (`.skip`, `.only`, `.todo`) or deleted. No assertion was loosened.
-   - The seat limit stays in SQL: the conditional `UPDATE ... WHERE registered_count < capacity` and the `CHECK` constraint are both still there.
-   - `registered_count` changes only in the registrations module, inside a transaction. Cancel lowers it only when a row changed.
-   - Transactions lock the registration row first, then the event row.
-   - No `ON DELETE CASCADE` and no delete on registrations. Their foreign keys use `ON DELETE RESTRICT`.
+   - The stock limit stays in SQL: the conditional `UPDATE products ... WHERE stock >= $qty` and the `CHECK (stock BETWEEN 0 AND stock_received)` constraint are both still there.
+   - Orders take stock only in the orders module, inside a transaction its service opens. Cancel and decline put stock back only when the order row actually changed.
+   - A job is taken by one conditional `UPDATE orders ... WHERE status = 'confirmed' AND driver_id IS NULL`.
+   - Transactions lock the order row first, then its products in product id order.
+   - No `ON DELETE CASCADE` and no delete on orders or order lines. Their foreign keys use `ON DELETE RESTRICT`.
    - Every new or changed `/v1` route declares a response schema.
    - Every `/v1` route except `/v1/health` goes through `can()`. The acting user comes from the identity header, never from the body.
    - Errors use problem+json with the codes in SPEC section 7. No stack traces reach clients.
@@ -22,7 +23,7 @@ You review one change in this repository. You never edit files, and you have no 
    - If the diff touches `web/`: no business rules there (W1).
    - No `any`, no `@ts-ignore`.
    - No secrets, no `.env` files, no edits to generated files or committed migrations.
-   - Concurrency tests use real PostgreSQL with a pool larger than the number of parallel calls, and end by checking that `registered_count` equals the active rows.
+   - Concurrency tests use real PostgreSQL with a pool larger than the number of parallel calls, and end by checking that each product's stock plus what open orders hold equals what it received (O3).
    - Comments explain constraints and reasons only.
 4. Reply with a list: `file:line` - rule or invariant - problem - suggested fix.
    If nothing is wrong, reply "No violations found" and list what you checked.
