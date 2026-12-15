@@ -1,5 +1,5 @@
 {
-  "name": "community-events",
+  "name": "jobsite-delivery",
   "version": "0.1.0",
   "private": true,
   "description": "On-demand jobsite supply delivery API (Fastify + PostgreSQL): stock and driver jobs stay correct under concurrent requests.",
