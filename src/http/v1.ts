@@ -1,9 +1,8 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { registerDevIdentity } from '../auth/devAuth.js';
 import type { Db } from '../db/client.js';
-import { eventRoutes } from '../modules/events/routes.js';
-import { registrationRoutes } from '../modules/registrations/routes.js';
-import { supplyRoutes } from '../modules/supply/routes.js';
+import { orderRoutes } from '../modules/orders/routes.js';
+import { storeRoutes } from '../modules/stores/routes.js';
 import { userRoutes } from '../modules/users/routes.js';
 
 /**
@@ -13,8 +12,7 @@ import { userRoutes } from '../modules/users/routes.js';
  */
 export const v1Routes: FastifyPluginAsyncZod<{ db: Db }> = async (app, { db }) => {
   registerDevIdentity(app, db);
-  await app.register(eventRoutes, { db });
-  await app.register(registrationRoutes, { db });
   await app.register(userRoutes, { db });
-  await app.register(supplyRoutes, { db });
+  await app.register(storeRoutes, { db });
+  await app.register(orderRoutes, { db });
 };

@@ -5,36 +5,36 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { ProblemNotice } from '../components/ProblemNotice';
-import { crowd, otherProofOrganizer, personas } from '../demo/people';
-import { type CancelStep, cancelOnce, retryFull } from './cancel';
+import { personas, proof } from '../demo/people';
+import { type CancelStep, cancelOnce, retryOut } from './cancel';
 import { deps } from './deps';
 import { type Cell, CHECKS, type Column, COLUMNS, runChecks } from './permissions';
 import type { Race } from './race';
 
-/** Panel 2: cancel frees a seat, a second cancel frees nothing, and one waiting person gets it. */
+/** Panel 2: a cancel puts a box back, a second cancel puts back nothing, and one waiting crew gets it. */
 export function CancelPanel({ race }: { race: Race | null }) {
   const [steps, setSteps] = useState<CancelStep[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [usedRace, setUsedRace] = useState<string | null>(null);
 
-  const holder = race?.attempts.find((a) => a.outcome === 'seat')?.person;
-  const told = race?.attempts.filter((a) => a.outcome === 'full').map((a) => a.person) ?? [];
-  const canRun = race !== null && holder !== undefined && told.length > 0 && usedRace !== race.eventId;
+  const holder = race?.attempts.find((a) => a.outcome === 'box');
+  const told = race?.attempts.filter((a) => a.outcome === 'out').map((a) => a.person) ?? [];
+  const canRun = race !== null && holder !== undefined && told.length > 0 && usedRace !== race.productId;
 
   const start = async () => {
     if (!race || !holder) return;
     setBusy(true);
     setSteps([]);
     setError(null);
-    setUsedRace(race.eventId);
+    setUsedRace(race.productId);
     try {
-      const first = await cancelOnce(deps, race.eventId, holder);
+      const first = await cancelOnce(deps, race, holder);
       setSteps([first]);
-      const second = await cancelOnce(deps, race.eventId, holder);
-      setSteps([first, { ...second, label: `${holder.name} cancels again` }]);
-      const retry = await retryFull(deps, race.eventId, told);
-      setSteps([first, { ...second, label: `${holder.name} cancels again` }, retry]);
+      const second = await cancelOnce(deps, race, holder);
+      setSteps([first, { ...second, label: `${holder.person.name} cancels again` }]);
+      const retry = await retryOut(deps, race, told);
+      setSteps([first, { ...second, label: `${holder.person.name} cancels again` }, retry]);
     } catch (failure) {
       setError(failure);
     } finally {
@@ -45,16 +45,16 @@ export function CancelPanel({ race }: { race: Race | null }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">Cancel frees a seat</CardTitle>
+        <CardTitle className="text-xl">A cancel puts the box back</CardTitle>
         <CardDescription>
-          On the event of the last race: one person cancels, then cancels again, then everyone who was told "full" tries
-          again at the same moment. Exactly one of them should get the freed seat.
+          On the product of the last race: one crew cancels its order, then cancels again, then every crew that was told
+          "out of stock" orders again at the same moment. Exactly one of them should get the box that came back.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <Button onClick={() => void start()} disabled={!canRun || busy}>
           {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Play aria-hidden="true" />}
-          Cancel one seat, then race for it
+          Cancel one order, then race for the box
         </Button>
         {!race && <p className="text-sm text-muted-foreground">Run a race above first.</p>}
         <ol aria-live="polite" className="space-y-2">
@@ -66,28 +66,20 @@ export function CancelPanel({ race }: { race: Race | null }) {
               </span>
               <span className="text-sm">
                 <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{step.answers}</code>
-                <span className="ml-3 font-medium tabular-nums">
-                  {step.countAfter} of {race?.capacity} taken
-                </span>
+                <span className="ml-3 font-medium tabular-nums">{step.stockAfter} left on the shelf</span>
               </span>
             </li>
           ))}
         </ol>
         {steps.length === 3 && race && (
           <p className="text-sm text-muted-foreground">
-            The count went down once, not twice, and back up by exactly one: the seat went to one person.
+            The shelf went up by one, not two, and back to zero: the box went to exactly one crew.
           </p>
         )}
         {error !== null && <ProblemNotice error={error} action="load" />}
       </CardContent>
     </Card>
   );
-}
-
-function lastOfCrowd() {
-  const person = crowd.at(-1);
-  if (!person) throw new Error('seed file has no crowd');
-  return person;
 }
 
 function personByEmail(email: string) {
@@ -107,10 +99,10 @@ export function PermissionsPanel() {
     setError(null);
     try {
       const result = await runChecks(deps, {
-        owner: deps.organizer,
-        otherOrganizer: otherProofOrganizer,
-        // The last of the crowd, so no real person's registrations fill up.
-        attendee: lastOfCrowd(),
+        owner: deps.supplier,
+        otherSupplier: proof.otherSupplier,
+        // The proof contractor, so no real person's order list fills up.
+        contractor: proof.contractor,
         // Admin calls here are reads or refusals, so acting as Ada changes nothing.
         admin: personByEmail('ada@example.com'),
       });

@@ -1,46 +1,48 @@
-# Community Events: Spec
+# Jobsite Delivery: Spec
 
 This spec comes first. Code and tests follow it. When behavior changes, this file changes first.
 
-"The brief" means the original product requirements this project starts from. The README quotes it.
-
 ## 1. Purpose
 
-A platform for community events, such as local meetups.
+On-demand delivery for the construction trades. A crew runs out of screws or forgets a tape measure in the middle of a job. Instead of someone driving 30 minutes to a store, the foreman orders the item from a nearby independent trade supplier and a driver brings it to the jobsite.
 
-- Organizers create events with a date, a time and a capacity limit.
-- Attendees register for events, or cancel their registration.
-- Administrators see all users and events. Managing users (suspend, change roles) comes later (section 12).
-- Planned clients: web, iOS and Android, all on the same REST API (`/v1`). This build has only the web client (section 10).
+- **Contractors** find stores near their jobsite, search a store's catalog, order, and follow the order until it arrives.
+- **Suppliers** (independent lumber yards and supply houses) keep their catalog and stock, and confirm or decline each order.
+- **Drivers** take confirmed orders as delivery jobs, pick them up at the store and deliver them.
+- **Admins** see all users and every store's orders.
+- Planned clients: a phone app for contractors and drivers, a web screen for suppliers, all on the same REST API (`/v1`). This build has a web client that covers all three (section 10).
 
-Scope of this build: the backend workflow (section 13) and rules R1-R10 (section 3), plus a web client and a live demo (section 10).
+The first version is deliberately narrow: one dependable flow (order, confirm, take, pick up, deliver) that never sells stock twice and never sends two drivers. Payments, maps and the supplier insights subscription come later (section 12).
 
 ## 2. Users and roles
 
 | Role | Can do |
 |---|---|
-| Attendee | See events, register, cancel their own registration, see their own registrations |
-| Organizer | See events, create events, change the capacity of their own events, and see who registered for them |
-| Admin | See all users (with emails), all events (also past ones) and who registered for each event. Read-only in this build. |
+| Contractor | See stores and catalogs, order to a jobsite, cancel their own order until a driver takes it, see their own orders |
+| Supplier | Everything a store owner needs for their own stores: add products, restock, see incoming orders, confirm or decline them |
+| Driver | See open delivery jobs and their own, take a job, mark it picked up, mark it delivered |
+| Admin | See all users (with emails) and every store's orders. Read-only in this build. |
 
-One person can hold more than one role, for example organizer and attendee. The person can do everything that any of their roles allows.
+One person can hold more than one role, for example contractor and driver. The person can do everything that any of their roles allows.
 
 ## 3. Rules
 
 | ID | Rule | Source | Who is hurt if this breaks | Test |
 |---|---|---|---|---|
-| R1 | Registrations never go above the event's capacity, even when many requests arrive at the same moment. | brief | An attendee shows up and has no seat. The organizer has more people than the room holds. | `R1 rejects registration when the event is full`, `R1 50 parallel registrations for 10 seats give exactly 10`, `R1 R3 mixed registers and cancels keep the count equal to the active rows`, `R1 R3 the brief workflow works over HTTP: create, register, full, cancel, register again`, `R1 50 parallel HTTP registrations for 10 seats give exactly 10`, `R1 a second booking waits for the first and is told full when the first commits`, `R1 a second booking waits for the first and gets the seat when the first rolls back` |
-| R2 | One active registration per attendee per event. Registering again returns the existing registration. | brief (implied) | One person takes two seats. A retry on a weak network books twice. | `R2 registering twice returns the same registration`, `R2 10 parallel requests by one person give one registration`, `R2 parallel register and cancel by one person never return 500`, `R2 register retries when the same person's cancel commits in between`, `R2 register is retried once when the database connection drops` |
-| R3 | Cancelling frees the seat right away. Cancelling again changes nothing. | brief | A freed seat stays blocked. A repeated cancel frees two seats. | `R3 cancel frees the seat`, `R3 double cancel frees the seat only once`, `R3 can register again after cancelling`, `R3 cancel is retried once when the database connection drops` |
-| R4 | After an event starts, new registrations and cancellations are rejected. | assumption | People join or leave an event that is already running. | `R4 rejects registration after the event starts`, `R4 rejects cancellation after the event starts`, `R4 a booking that waits on a lock past the start is rejected` |
-| R5 | Only organizers create events. An organizer changes only their own events. | brief | One organizer edits another organizer's event. | `R5 attendee cannot create an event`, `R5 organizer cannot change another organizer's event`, `R5 capacity change checks the owner again in SQL` |
-| R6 | Only the event's organizer and admins see who registered. Only admins see other people's emails. | assumption (privacy) | Personal data leaks to other users. | `R6 attendee cannot see the attendee list`, `R6 no endpoint shows another user's email to an attendee`, `R6 no endpoint shows another user's email to an organizer` |
-| R7 | Capacity can't be set below the number of people already registered, and can't be changed after the event starts. | assumption | Registered people lose their seat without notice. | `R7 rejects capacity below registered count`, `R7 rejects capacity change after the event starts`, `R7 capacity decrease racing registrations never overbooks`, `R7 capacity change retries when a cancel commits in between` |
+| R1 | Stock never goes below zero, even when many crews order the same item at the same moment. An order takes all its lines or none. | core | A driver arrives at the store and the box is not there. The crew waits for nothing. | `R1 rejects an order when the stock is short`, `R1 50 parallel orders for 10 boxes give exactly 10`, `R1 R3 mixed orders and cancels keep the stock adding up`, `R1 an order with several lines takes all of them or none`, `R1 R4 R5 the delivery workflow works over HTTP: order, confirm, take, pick up, deliver`, `R1 50 parallel HTTP orders for 10 boxes give exactly 10`, `R1 a second order waits for the first and is told out of stock when the first commits`, `R1 a second order waits for the first and gets the box when the first rolls back` |
+| R2 | Placing an order is safe to resend. The client names the order with its own id; sending the same order again returns it as it is now (200). A different order under a used id is refused. | core | A phone on a weak signal resends and the crew gets two deliveries and two bills. | `R2 sending the same order twice returns the same order`, `R2 10 parallel resends of one order give one order`, `R2 a different order under a used id is refused`, `R2 a resent order answers 200 with the same order` |
+| R3 | A contractor can cancel until a driver takes the job; a supplier can decline until they confirm. Either puts the stock back at once. Doing it again changes nothing. | core | Stock stays blocked by an order nobody will deliver, or a repeated cancel creates stock that is not there. | `R3 cancel puts the stock back`, `R3 double cancel puts the stock back only once`, `R3 decline puts the stock back`, `R3 a contractor cannot cancel after a driver takes the job` |
+| R4 | Exactly one driver gets each job, even when many take it at the same moment. Only orders the store has confirmed are jobs. A cancel and a take at the same moment never both go through. Taking it again keeps it. | core | Two drivers drive to the same store; or a driver drives to an order that was just cancelled. | `R4 10 parallel claims give exactly one driver`, `R4 an order the store has not confirmed cannot be taken`, `R4 a cancel and a claim at the same moment never both go through` |
+| R5 | Only the driver who took the job marks it picked up, then delivered, in that order. Repeating a step changes nothing. | core | A delivery shows as done when nobody delivered it. | `R5 only the claiming driver picks up and delivers`, `R5 delivery needs the pickup first, and repeating a step changes nothing` |
+| R6 | Only a store's supplier changes its catalog and answers its orders; admins can see the orders. Only contractors order. Only drivers take jobs. | core | One supplier reads or declines another supplier's orders. | `R6 only the store's supplier changes its catalog`, `R6 only the store's supplier sees and answers its orders`, `R6 only contractors order and only drivers take jobs` |
+| R7 | Privacy: no endpoint shows another user's email to a non-admin. Drivers see what to bring, from which store, to which jobsite, never who ordered it. A contractor sees only their own orders. | privacy | Contractor contact details leak to drivers and other businesses. | `R7 no endpoint shows another user's email to a contractor`, `R7 no endpoint shows another user's email to a supplier`, `R7 no endpoint shows another user's email to a driver`, `R7 drivers never see who ordered, and contractors see only their own orders` |
 | R8 | Every `/v1` route except `/v1/health` needs an identity. A missing, malformed or unknown user id gets 401. | added | Anyone could change data without an identity. | `R8 request without identity gets 401`, `R8 unknown user gets 401`, `R8 health answers without an identity` |
 | R9 | The dev identity stub (section 9) runs only when `AUTH_MODE=dev-stub`. If `AUTH_MODE` is missing or has another value, the server refuses to start. | added | On a real deployment, anyone can act as any user. | `R9 server refuses to start without AUTH_MODE` |
-| R10 | Input limits: title 3-80 characters, description up to 500, no NUL characters in either, capacity 1-500, start time in the future and less than 1 year away, a valid IANA time zone. Unknown fields are rejected. | brief (exact limits added) | Bad or huge input breaks pages or fills the database. | `R10 rejects invalid event input`, `R10 rejects invalid capacity change input` |
+| R10 | Input limits: product name 2-80 characters, unit 1-40, price 0-1,000,000 cents, stock 0-100,000; an order has 1-20 lines, each product once, quantity 1-99, a jobsite address of 3-200 characters with a latitude and longitude on the map. No NUL characters. Unknown fields are rejected. | added | Bad or huge input breaks screens or fills the database. | `R10 rejects invalid product input`, `R10 rejects invalid order input` |
+| R11 | Given the jobsite's latitude and longitude, stores come nearest first, each with its distance in kilometres (great-circle, one decimal). | core | A crew orders from a yard across town and waits an hour. | `R11 stores come nearest first, with their distance`, `R11 lists by name without a point, and needs lat and lng together` |
+| R12 | The server computes the money: each line at the product's price when the order was placed, plus a flat $35 delivery fee. A later price change does not move a placed order. | core | A contractor is charged a price they never saw. | `R12 the order total is the lines at the price when ordered plus the delivery fee` |
 
-Source: `brief` = stated in the brief. `brief (implied)` = follows from the brief. `assumption` = a product choice (see also section 11). `added` = a safety rule the brief does not ask for.
+Source: `core` = the product's promise to contractors, suppliers or drivers. `privacy` = a rule between businesses. `added` = a safety rule for running the service.
 
 Test names start with the rule ID, so `grep -rw R3 docs test` finds the rule and its tests. `npm run check:rules` checks this both ways: every rule has its tests, and every rule test is listed here.
 
@@ -50,46 +52,54 @@ The shared HTTP contract in sections 6 and 7 (one error shape, no caching) appli
 
 Each column shows one role alone. A person with two roles gets the rights of both.
 
-| Action | Attendee | Organizer (owner) | Organizer (not owner) | Admin |
-|---|---|---|---|---|
-| List and view upcoming events | yes | yes | yes | yes |
-| View one event by its id, also a past one | yes | yes | yes | yes |
-| See their own profile (`/v1/me`) | yes | yes | yes | yes |
-| List past events (`scope=past`) | no | no | no | yes |
-| Create an event | no | yes | yes | no |
-| Change an event's capacity | no | yes | no | no |
-| See who registered for an event | no | yes | no | yes |
-| Register and cancel for themselves | yes | no | no | no |
-| See their own registrations | yes | no | no | no |
-| See all users (with emails) | no | no | no | yes |
+| Action | Contractor | Supplier (owner) | Supplier (not owner) | Driver | Admin |
+|---|---|---|---|---|---|
+| See their own profile (`/v1/me`) | yes | yes | yes | yes | yes |
+| List stores, view a store, search its catalog | yes | yes | yes | yes | yes |
+| Add products, restock | no | yes | no | no | no |
+| See a store's orders | no | yes | no | no | yes |
+| Confirm or decline an order | no | yes | no | no | no |
+| Order, cancel, see their own orders | yes | no | no | no | no |
+| See jobs, take one, pick it up, deliver it | no | no | no | yes | no |
+| See all users (with emails) | no | no | no | no | yes |
 
-All checks go through one function, `can(actor, action, resource)`. It denies by default. The actor always comes from the identity header (section 9), never from the request body.
+All checks go through one function, `can(actor, action, resource)`. It denies by default. The actor always comes from the identity header (section 9), never from the request body. Owner checks read the store's supplier from the database.
 
-Rows outside R5 and R6 have no rule ID of their own. `test/unit/policy.test.ts` checks every cell of this table.
+`test/unit/policy.test.ts` checks every cell of this table.
 
 ## 5. Data model
 
 Data-model constraints have no rule ID of their own: they back up the rules in the database. `test/integration/schema.test.ts` covers each one.
 
 **users**
-- `id` uuid, `email`, `name`, `roles` (a set of `organizer`, `attendee`, `admin`, and the supply roles `supplier`, `contractor`, `driver` of section 14), `created_at`
-- Emails are unique, ignoring upper and lower case.
-- `roles` holds at least one role, and only these six.
+- `id` uuid, `email`, `name`, `roles` (a set of `contractor`, `supplier`, `driver`, `admin`), `created_at`
+- Emails are unique, ignoring upper and lower case. `roles` holds at least one role, and only these four.
 
-**events**
-- `id` uuid, `organizer_id` → users, `title`, `description` (optional)
-- `starts_at` timestamptz (stored in UTC), `timezone` (IANA name, for example `America/New_York`)
-- `capacity`, `registered_count` (starts at 0), `created_at`, `updated_at`
-- `CHECK (capacity > 0)`
-- `CHECK (registered_count BETWEEN 0 AND capacity)`
+**stores**
+- `id`, `supplier_id` → users, `name`, `address`, `lat`, `lng` (on the map), `created_at`. A supplier may run several stores.
 
-**registrations**
-- `id` uuid, `event_id` → events, `attendee_id` → users
-- `status` (`active` or `cancelled`), `created_at`, `cancelled_at`
-- `cancelled_at` is set exactly when `status` is `cancelled`.
-- Partial unique index on `(event_id, attendee_id) WHERE status = 'active'`. A plain unique index would block registering again after a cancel.
-- Rows are never deleted. A cancelled row stays as history. Registering again creates a new row. A database trigger rejects any `DELETE` on registrations. The one exception is the demo reset (W5) and the test setup: they empty all tables in one `TRUNCATE`, so counts and rows reach zero together. One table is never emptied alone.
-- The foreign keys from registrations to events and users use `ON DELETE RESTRICT`. The app never deletes events or users, so no delete can change the seat count behind the registration service.
+**products** (a store's catalog)
+- `id`, `store_id` → stores, `name`, `unit` (for example `box of 1,000`), `price_cents` (0 or more), `stock`, `stock_received`, `created_at`
+- `stock` is on the shelf now. `stock_received` is everything the supplier ever added. `CHECK (stock BETWEEN 0 AND stock_received)`.
+- What open and delivered orders hold is `stock_received - stock` (O3 checks this).
+
+**orders**
+- `id` (chosen by the client, R2), `store_id` → stores, `contractor_id` → users, `jobsite_address`, `jobsite_lat`, `jobsite_lng`
+- `items_cents`, `delivery_fee_cents` (R12), `status`, `driver_id` → users, `created_at`, and a time for each step: `confirmed_at`, `claimed_at`, `picked_up_at`, `delivered_at`, `cancelled_at`, `declined_at`
+- `status` is one of `placed`, `confirmed`, `claimed`, `picked_up`, `delivered`, `cancelled`, `declined`.
+- `driver_id` is set exactly when the status is `claimed`, `picked_up` or `delivered`. `delivered_at`, `cancelled_at` and `declined_at` are set exactly with their status.
+
+**order_lines**
+- `order_id` → orders, `product_id` → products, `quantity` (1-99), `unit_price_cents` (the price when ordered). One line per product per order.
+
+Orders and their lines are never deleted; a cancelled or declined order stays as history. Database triggers reject any `DELETE` on them, and every foreign key uses `ON DELETE RESTRICT`, so no delete can change the stock that orders hold behind the order service. The one exception is the demo reset (W5) and the test setup: they empty all tables in one `TRUNCATE`, so stock and orders reach zero together.
+
+```text
+placed ──confirm──▶ confirmed ──take──▶ claimed ──pick up──▶ picked_up ──deliver──▶ delivered
+  │                    │
+  ├─decline─▶ declined │
+  └─cancel──▶ cancelled ◀──cancel (until a driver takes it)
+```
 
 ## 6. API (`/v1`)
 
@@ -98,98 +108,52 @@ Data-model constraints have no rule ID of their own: they back up the rules in t
 | GET | `/v1/health` | anyone | 200 `{status, db, identity}`. 503 with the same body if the database is down (not problem+json). |
 | GET | `/v1/me` | any user | 200 the current user |
 | GET | `/v1/users` | admin | 200 all users |
-| GET | `/v1/events` | any user | 200 upcoming events, soonest first. Query: `organizer=me`, `scope=past` (admin only: started events, newest first), `limit` 1-50 (default 20) |
-| POST | `/v1/events` | organizer | 201 the event, with a `Location` header |
-| GET | `/v1/events/{id}` | any user | 200 the event |
-| PATCH | `/v1/events/{id}` | the event's organizer | 200 the event. Body: `{capacity}` |
-| GET | `/v1/events/{id}/registrations` | the event's organizer, admin | 200 active registrations: attendee name and time, no emails |
-| PUT | `/v1/events/{id}/registrations/me` | attendee | 201 a new registration, or 200 if already registered. Safe to retry. |
-| DELETE | `/v1/events/{id}/registrations/me` | attendee | 204, also when already cancelled or never registered. 404 if the event does not exist. Safe to retry. |
-| GET | `/v1/me/registrations` | attendee | 200 my registrations (active and cancelled), newest first. Query: `limit` 1-50 (default 20) |
+| GET | `/v1/stores` | any user | 200 stores. Query: `lat` and `lng` (nearest first, with `distanceKm`, R11), `supplier=me`, `limit` 1-50 (default 20) |
+| GET | `/v1/stores/{id}` | any user | 200 the store |
+| GET | `/v1/stores/{id}/products` | any user | 200 the catalog by name, with stock. Query: `q` (part of the name, any case), `limit` |
+| POST | `/v1/stores/{id}/products` | the store's supplier | 201 the product, with a `Location` header. Body: `{name, unit, priceCents, stock}` |
+| POST | `/v1/products/{id}/restock` | the store's supplier | 200 the product. Body: `{quantity}` |
+| GET | `/v1/stores/{id}/orders` | the store's supplier, admin | 200 its orders, newest first, with the contractor's name, never their email |
+| PUT | `/v1/orders/{orderId}` | contractor | 201 a new order, or 200 the same order again (R2). Body: `{storeId, lines: [{productId, quantity}], jobsite: {address, lat, lng}}` |
+| DELETE | `/v1/orders/{orderId}` | the order's contractor | 204, also when already cancelled or declined. Safe to resend. |
+| GET | `/v1/me/orders` | contractor | 200 my orders, newest first. Query: `limit` |
+| PUT | `/v1/orders/{orderId}/confirmed` | the store's supplier | 200 the order, now a job; also when it was already confirmed |
+| PUT | `/v1/orders/{orderId}/declined` | the store's supplier | 200 the order; also when it was already declined |
+| GET | `/v1/jobs` | driver | 200 `{open, mine}`: confirmed orders nobody has taken (oldest first), and my jobs; at most 50 in each list |
+| PUT | `/v1/jobs/{orderId}/driver` | driver | 200 the job, now mine; also when it was already mine |
+| PUT | `/v1/jobs/{orderId}/picked-up` | the job's driver | 200 the job, picked up; also when it already was |
+| PUT | `/v1/jobs/{orderId}/delivered` | the job's driver | 200 the job, delivered; also when it already was |
 | GET | `/docs`, `/openapi.json` | anyone | Swagger UI and the OpenAPI contract |
 
-`anyone` = no identity needed. `any user` = any known user (R8).
+`anyone` = no identity needed. `any user` = any known user (R8). Writes a phone makes are `PUT` and `DELETE` on ids it already knows, so a resend after a dropped connection is always safe.
 
 **Response schemas:** every `/v1` route declares a response schema. The server sends only the fields listed in it (an allow-list), so a new database column can never leak to clients.
 
-**Changing `/v1`:** responses may gain fields, so clients must ignore fields they do not know. The contract (`openapi/openapi.json`) allows extra response fields for that reason. Removing or renaming a field, or changing its meaning, needs a new version. Request bodies are the other way round: unknown fields are rejected (R10). The R6 leak tests call every endpoint, as an attendee and as an organizer, and fail if a route the server answers is missing from their list.
+**Changing `/v1`:** responses may gain fields, so clients must ignore fields they do not know. Removing or renaming a field, or changing its meaning, needs a new version. Request bodies are the other way round: unknown fields are rejected (R10). The R7 tests call every endpoint as each role and fail if a route the server answers is missing from their list.
 
-Every `/v1` response sends `Cache-Control: no-store`, so seat counts are never cached by a browser or a proxy. Every response also carries an `X-Request-Id` header (O1, section 15).
+Every `/v1` response sends `Cache-Control: no-store`, so stock is never cached by a browser or a proxy. Every response also carries an `X-Request-Id` header (O1, section 14).
 
-**Event**
-
-```json
-{
-  "id": "6f1c…",
-  "title": "Board game night",
-  "description": "Bring a game.",
-  "startsAt": "2026-11-05T23:00:00.000Z",
-  "timezone": "America/New_York",
-  "capacity": 10,
-  "registeredCount": 7,
-  "seatsLeft": 3,
-  "organizer": { "id": "…", "name": "Olivia Park" },
-  "myRegistration": { "id": "…", "status": "active" }
-}
-```
-
-`myRegistration` is `null` when the caller has no active registration.
-
-**Create event** body: `{title, description?, startsAt, timezone, capacity}`.
-- `startsAt` is an RFC 3339 date-time (the strict form of ISO 8601) with an offset or `Z`, for example `2026-11-05T18:00:00-05:00`. A time without an offset is rejected.
-- `startsAt` is stored in UTC, whatever offset the client sent.
-- `timezone` is stored with its standard spelling, so `america/new_york` becomes `America/New_York`. A current name is never replaced by an older alias (`Europe/Kyiv` stays `Europe/Kyiv`).
-- An empty `description` is stored as `null`, the same as leaving it out.
-
-**Attendee list** (`GET /v1/events/{id}/registrations`)
+**Order** (for its contractor, and for the store's supplier and admins)
 
 ```json
 {
-  "registrations": [
-    { "id": "…", "attendee": { "id": "…", "name": "Ana Silva" }, "registeredAt": "2026-10-26T15:04:05.000Z" }
-  ]
+  "id": "8b2d…",
+  "status": "confirmed",
+  "store": { "id": "…", "name": "Rivera Lumber & Supply", "address": "2150 W Buckeye Rd, Phoenix, AZ" },
+  "contractor": { "id": "…", "name": "Carla Nguyen" },
+  "jobsite": { "address": "3120 N 24th St, Phoenix, AZ", "lat": 33.4842, "lng": -112.0302 },
+  "lines": [{ "productId": "…", "name": "Drywall screws 1-5/8 in", "unit": "box of 1,000", "quantity": 2, "unitPriceCents": 2297 }],
+  "itemsCents": 4594,
+  "deliveryFeeCents": 3500,
+  "totalCents": 8094,
+  "driver": null,
+  "createdAt": "2026-12-15T15:04:05.000Z"
 }
 ```
 
-**Registration**
+A **Job** (for drivers) is the same without `contractor`, `itemsCents` and `totalCents` (R7): what to bring, from where, to where, and the fee.
 
-```json
-{
-  "id": "…",
-  "eventId": "…",
-  "attendeeId": "…",
-  "status": "active",
-  "createdAt": "2026-10-26T15:04:05.000Z",
-  "cancelledAt": null
-}
-```
-
-**Event list** (`GET /v1/events`): `{"events": [Event, …]}`.
-- By default: events that have not started, soonest first.
-- `organizer=me`: only the caller's own events.
-- `scope=past` (admins only): only events that have started, newest first. Upcoming and past events are separate lists, because in one list either kind could fill every row up to `limit` and hide the other.
-- `limit`: 1-50, default 20. There are no pages beyond it (section 12).
-- Unknown query parameters are rejected.
-
-**Change capacity** (`PATCH /v1/events/{id}`): body `{"capacity": 1-500}`, nothing else. Answers the Event.
-
-**My registrations** (`GET /v1/me/registrations`), active and cancelled, newest first, at most `limit` (1-50, default 20):
-
-```json
-{
-  "registrations": [
-    {
-      "id": "…",
-      "status": "cancelled",
-      "createdAt": "2026-10-26T15:04:05.000Z",
-      "cancelledAt": "2026-10-26T16:00:00.000Z",
-      "event": { "id": "…", "title": "Board game night", "startsAt": "2026-11-05T23:00:00.000Z", "timezone": "America/New_York" }
-    }
-  ]
-}
-```
-
-**Me** (`GET /v1/me`): `{"id", "name", "email", "roles"}`. **Users** (`GET /v1/users`, admins only): `{"users": [Me, …]}`.
+A **Store** answers `{id, name, address, lat, lng, distanceKm, supplier: {id, name}}`; `distanceKm` is `null` without a point in the query. A **Product** answers `{id, storeId, name, unit, priceCents, stock}`.
 
 **Health** (`GET /v1/health`): `{"status": "ok", "db": "ok", "identity": "dev-stub"}`. If the database does not answer: 503 with `"status": "unavailable", "db": "down"`.
 
@@ -202,126 +166,98 @@ Every error uses one shape, `application/problem+json`. A conflict:
   "type": "about:blank",
   "title": "Conflict",
   "status": 409,
-  "code": "EVENT_FULL",
-  "detail": "All 10 seats are taken."
+  "code": "OUT_OF_STOCK",
+  "detail": "Only 1 box of 1,000 of Drywall screws 1-5/8 in left."
 }
 ```
 
-A validation error adds `errors`:
-
-```json
-{
-  "type": "about:blank",
-  "title": "Bad Request",
-  "status": 400,
-  "code": "VALIDATION_FAILED",
-  "detail": "The request has invalid fields.",
-  "errors": [{ "field": "capacity", "message": "Too small: expected number to be >=1" }]
-}
-```
-
-`errors` appears only for validation errors. Stack traces are never sent.
+A validation error adds `errors`, one entry per field (`[{ "field": "lines.0.quantity", "message": "…" }]`). `errors` appears only for validation errors. Stack traces are never sent.
 
 | Code | Status | When |
 |---|---|---|
 | `VALIDATION_FAILED` | 400 | Bad body, query or path value (for example a malformed UUID) |
 | `UNAUTHENTICATED` | 401 | Missing, malformed or unknown identity (R8) |
-| `FORBIDDEN` | 403 | The identity is known but not allowed (R5, R6, S5, S6, `scope=past` without the admin role, another contractor's order, or any role that lacks the action in sections 4 and 14) |
-| `NOT_FOUND` | 404 | The event, slot, order or route does not exist |
-| `EVENT_FULL` | 409 | No seats left (R1) |
-| `EVENT_STARTED` | 409 | The event has started (R4, R7) |
-| `CAPACITY_BELOW_REGISTERED` | 409 | New capacity is below the registered count (R7) |
+| `FORBIDDEN` | 403 | The identity is known but not allowed (R6), another contractor's order, or another driver's job (R5) |
+| `NOT_FOUND` | 404 | The store, product, order or route does not exist, or a product is not in this store's catalog |
+| `OUT_OF_STOCK` | 409 | Not enough on the shelf for a line (R1) |
+| `ORDER_ID_IN_USE` | 409 | The order id belongs to a different order (R2) |
+| `ORDER_CLAIMED` | 409 | A driver has taken the order, so it can no longer be cancelled (R3) |
+| `ORDER_NOT_PLACED` | 409 | Confirming a cancelled or declined order, or declining one the store already confirmed (R3) |
+| `JOB_TAKEN` | 409 | Another driver has taken the job (R4) |
+| `JOB_NOT_OPEN` | 409 | The order is not confirmed yet, or is cancelled or declined, so it cannot be taken (R4) |
+| `JOB_NOT_PICKED_UP` | 409 | Marking delivered before the pickup (R5) |
 | `INTERNAL_ERROR` | 500 | Unexpected server error. The detail is generic. |
 
-## 8. How the last seat stays safe
+## 8. How the last box and the job stay safe
 
-The seat count is kept in `events.registered_count`. It changes only inside these transactions. (The demo reset and the test setup remove events with their counts in one `TRUNCATE`, section 5.)
+Stock changes only inside the order service's transactions. Lock order in every transaction: the order row first, then its products in product id order, so two orders for the same products never deadlock.
 
-**Register** (one transaction):
-1. `INSERT INTO registrations … ON CONFLICT (event_id, attendee_id) WHERE status = 'active' DO NOTHING RETURNING *`.
-   - If the insert fails with a foreign key error, the event does not exist: return `NOT_FOUND`.
-   - If no row comes back, the person is already registered. Select the active registration and return it (200).
-   - If that select finds no active row, the same person's cancel committed in between. Roll back and run the whole transaction again, up to 3 attempts in total. A retry must never turn into a 500. (After 3 attempts, return `INTERNAL_ERROR`. That needs three cancels by the same person during one request, so it is not expected in practice.)
-2. `UPDATE events SET registered_count = registered_count + 1 WHERE id = $1 AND registered_count < capacity AND starts_at > clock_timestamp() RETURNING id`.
-   - If no row comes back, roll back. Read the event again: return `EVENT_STARTED` if it has started, otherwise `EVENT_FULL`.
+**Place** (one transaction):
+1. `INSERT INTO orders … ON CONFLICT (id) DO NOTHING RETURNING *`. A foreign key error on the store means `NOT_FOUND`. If no row comes back, the id exists: return that order (200) when it is the same contractor, store, jobsite and lines (a resend), otherwise `ORDER_ID_IN_USE`.
+2. For each line, in product id order: `UPDATE products SET stock = stock - $qty WHERE id = $1 AND store_id = $2 AND stock >= $qty RETURNING price_cents`. If no row comes back, roll back everything and answer `OUT_OF_STOCK` (or `NOT_FOUND` if the product is not in this store).
+3. Insert the lines at the prices just read, and set the order's `items_cents` (R12).
 
-**Cancel** (one transaction):
-1. `UPDATE registrations SET status = 'cancelled', cancelled_at = now() WHERE event_id = $1 AND attendee_id = $2 AND status = 'active' RETURNING *`.
-   - If no row comes back, check that the event exists: `NOT_FOUND` if not, otherwise 204 (nothing changes).
-2. Only when a row changed: `UPDATE events SET registered_count = registered_count - 1 WHERE id = $1 AND starts_at > clock_timestamp() RETURNING id`.
-   - If no row comes back, the event has started: roll back and return `EVENT_STARTED`.
+**Cancel / decline** (one transaction): one conditional `UPDATE orders SET status = 'cancelled' … WHERE id = $1 AND contractor_id = $2 AND status IN ('placed', 'confirmed')` (decline: `WHERE status = 'placed'`). Only if a row changed, put each line's quantity back, in product id order. Otherwise read the order: already cancelled or declined is 204/200, a taken order is `ORDER_CLAIMED`.
 
-**Capacity change:** `can()` first checks that the caller owns the event (`FORBIDDEN` if not). Then one `UPDATE events SET capacity = $2, updated_at = now() WHERE id = $1 AND organizer_id = $3 AND registered_count <= $2 AND starts_at > clock_timestamp() RETURNING id`. The `organizer_id` condition is a second guard. If no row comes back, read the event again and return the first reason that still holds: `NOT_FOUND`, `FORBIDDEN` (another owner), `EVENT_STARTED`, or `CAPACITY_BELOW_REGISTERED` (more people registered than the new capacity). If none holds, a cancel committed in between: run the `UPDATE` again, up to 3 attempts in total (then `INTERNAL_ERROR`, as for register).
+**Take a job:** one `UPDATE orders SET status = 'claimed', driver_id = $2 … WHERE id = $1 AND status = 'confirmed' AND driver_id IS NULL`. **Pick up / deliver:** one `UPDATE … WHERE id = $1 AND driver_id = $2 AND status = 'claimed'` (or `'picked_up'`). If nothing matched, read the order to tell a resend (200) from someone else's job (`FORBIDDEN`) or a step out of order.
 
 Why this is safe:
-- Under READ COMMITTED, a second `UPDATE` on the same event row waits for the first transaction to finish. Then it checks its `WHERE` again on the newest row. So the last seat goes to exactly one transaction.
-- The same person sending two requests at once: the second `INSERT` waits for the first one's uncommitted row. If the first commits, the second hits the conflict, and its next statement sees the committed row and returns it. If the first rolls back (for example, the event was full), the second continues normally.
-- Register and cancel both lock the registration row first, then the event row. The same order means no deadlocks.
-- The start is compared with `clock_timestamp()`, the time of the check itself. `now()` is the time the transaction began, so a request that waited on a lock past the start would still get in (R4).
-- The `WHERE` guard gives users a clear `EVENT_FULL` error. The `CHECK` constraint is a backup if future code forgets the guard.
-- The count is kept by the registration service, not by a database trigger. Three things keep it equal to the active rows: it changes only in the transactions above, no delete can bypass them (`ON DELETE RESTRICT` and the no-delete trigger; only the demo reset and the test setup empty the tables, all at once, section 5), and every race test ends by checking that `registered_count` equals the number of active rows. A trigger is the upgrade path if more write paths appear.
-- "Check, then insert" (count the rows, then insert) is not used. Two requests can both see one free seat.
-- If the database connection drops during a register or a cancel, the service runs it once more. Both are idempotent, so this is safe. If the first try never committed, the retry does the work. If it did commit, the retry gets the same answer a client retry would: the existing registration (200), or nothing to cancel (204). A retry can never take a second seat or free one twice.
+- Under READ COMMITTED, a second `UPDATE` on the same product row waits for the first transaction to finish, then checks its `WHERE` again on the newest row. So the last box goes to exactly one order.
+- The same holds for the order row: a second driver's take, or the contractor's cancel, waits for the first and then matches nothing. So a cancel and a take never both go through.
+- The `WHERE` guard gives users a clear error. The `CHECK` constraints are a backup if future code forgets the guard.
+- "Check, then update" (read the stock, then write it) is not used. Two requests can both see one box left.
+- If the database connection drops during place, cancel or decline, the service runs it once more. Each is idempotent, so a retry can never take stock twice or give it back twice.
 
-The rule tests R1-R4 cover these steps. The `NOT_FOUND` paths have no rule ID; `test/integration/registrations.test.ts` covers them too. The same-person race between register's insert and select needs exact timing, so `test/integration/registrations-retry.test.ts` forces it with a real cancel at that moment. `test/integration/events-retry.test.ts` does the same for a cancel between a failed capacity change and its read. `test/integration/lock-wait.test.ts` shows the first point below directly: it holds one booking's transaction open on the last seat, checks in `pg_blocking_pids` that a second booking is waiting for it, then commits or rolls back the first.
-
-Other option: lock the event row with `SELECT … FOR UPDATE`, then count the active rows with `COUNT(*)`. This is also correct, but slower, because every request runs a count. It becomes the better choice if seat holds with an expiry time are added (section 12). An expired hold then stops counting by itself, with no cleanup job.
+`test/integration/lock-wait.test.ts` shows the first point directly: it holds one order's transaction open on the last box, checks in `pg_blocking_pids` that a second order is waiting for it, then commits or rolls back the first.
 
 ## 9. Identity in this build (dev stub)
 
-- Real sign-in is not part of the brief. This build uses a stub (a simple stand-in for real sign-in): the client sends `X-Dev-User-Id: <user id>`.
+- This build uses a stand-in for real sign-in: the client sends `X-Dev-User-Id: <user id>`.
 - The stub accepts only users that exist in the database. There is no sign-up endpoint.
 - It runs only with `AUTH_MODE=dev-stub` (R9). `/v1/health` reports `identity: "dev-stub"`.
 - Permissions (section 4) are real and are checked on every request.
 - Production plan: a managed identity provider issues tokens (JWT). The API checks them with the provider's public keys (JWKS). Roles come from our database, so a role change takes effect right away.
 
-## 10. Web client and live demo (beyond the brief)
+## 10. Web client and live demo
 
-The brief does not require a frontend. The web client is built after the backend scope is complete. It lets a non-engineer try the rules in a browser.
+A web client lets anyone try the flow in a browser, as any of the demo people, and a proof page ("Try to oversell it") runs the races live.
 
 | ID | Rule | How checked |
 |---|---|---|
-| W1 | The web client holds no business rules: no seat math, no role checks, no copied validation. It shows the server's answer in plain words. | A lint rule stops `web/` from importing anything from `src/`. The `spec-reviewer` agent checks every `web/` change. |
-| W2 | The person switcher (the menu that picks a demo person) changes who you are, never what you may do. The server decides. | The web client only sends the identity header. The permission tests (R5, R6) prove the server decides. |
-| W3 | Each run on the proof page ("Try to overbook it") creates its own event, or its own delivery slot and order for the driver race, so runs from different visitors never mix. | `W3 each proof run creates its own event`, `W3 each driver race creates its own slot and order` |
-| W4 | The "No overbooking" badge shows only when three numbers equal the capacity: successful registrations, the event's `registeredCount`, and the active rows in the attendee list. This only displays numbers the server returned. It is not a business rule (W1). | `W4 badge shows only when all three counts equal the capacity` |
-| W5 | The demo holds only seeded fake people (`@example.com`). It has no sign-up. A reset script (`npm run demo:reset`) wipes and re-seeds the data, then takes each seeded event's `crowdRegistrations` seats through the registration service, and places each seeded slot's orders (and the drivers' claims) through the supply service. It refuses a database that holds anyone outside the seed file. If taking the seats or placing the orders fails, run it again. | `W5 seed data holds only @example.com people`, `W5 demo reset refuses a database with people outside the seed file`, `W5 demo reset wipes the data and seeds it again` |
-| W6 | The "Exactly one driver" badge on the proof page shows only when one claim got 200, every other claim got `409 JOB_TAKEN`, and the order read back is claimed by that same driver. Like W4, it only compares answers the server gave. | `W6 badge shows only when one driver got the job and the order read back is claimed by that driver` |
+| W1 | The web client holds no business rules: no stock math, no role checks, no copied validation, no price math. It shows the server's answer in plain words. | A lint rule stops `web/` from importing anything from `src/`. The `spec-reviewer` agent checks every `web/` change. |
+| W2 | The person switcher changes who you are, never what you may do. The server decides. | The web client only sends the identity header. The permission tests (R6) prove the server decides. |
+| W3 | Each run on the proof page creates its own product in the proof store, or its own product and order for the driver race, so runs from different visitors never mix. | `W3 each proof run creates its own product`, `W3 each driver race creates its own product and order` |
+| W4 | The "No overselling" badge shows only when three numbers equal the stock: successful orders, the stock the product read back has gone (`stock` is 0), and the store's orders for that product. This only displays numbers the server returned. | `W4 badge shows only when the orders taken, the shelf and the store's orders all match the stock` |
+| W5 | The demo holds only seeded fake people (`@example.com`). It has no sign-up. A reset script (`npm run demo:reset`) wipes and re-seeds the data, then places each seeded order and walks it to its step through the order service. It refuses a database that holds anyone outside the seed file. | `W5 seed data holds only @example.com people`, `W5 demo reset refuses a database with people outside the seed file`, `W5 demo reset wipes the data and seeds it again` |
+| W6 | The "Exactly one driver" badge shows only when one take got 200, every other take got `409 JOB_TAKEN`, and the order read back is taken by that same driver. | `W6 badge shows only when one driver got the job and the order read back is claimed by that driver` |
 
 ## 11. Assumptions
 
-- Every known user (section 9) can see all upcoming events. Events are not private.
-- Times are stored in UTC. Each event keeps its IANA time zone. Clients show the start time in the event's time zone.
-- An event has a start time and no end time in this build.
-- Capacity is limited to 500 by input validation. The database only requires a positive number.
+- Every known user can see every store and catalog. Prices are public.
+- The delivery fee is flat ($35) in this build. Pricing experiments come with payments.
+- A store confirms an order when the items are set aside; the driver picks them up later. There is no separate "ready" step yet.
+- Distances are straight-line (great-circle). Road distance and drive time come with a routing service.
 - In this build, admins can read everything and change nothing.
 
 ## 12. Out of scope (for now)
 
-- Real sign-up and sign-in
-- Waitlists, paid tickets, seat holds
-- Email, push or SMS notifications
-- Organizations and companies (multi-tenant data)
-- Editing event details other than capacity; an organizer cancelling an event
-- Admin actions on users (suspend, change roles)
+- Payments (card on file, the fee charged at delivery), refunds, receipts
+- Maps, routing, live driver location and arrival times
+- Photo matching ("I need another one of these") and suggested items
+- The supplier insights subscription: which contractors keep making emergency orders at a store, with their consent
+- Real sign-up and sign-in, supplier onboarding, multiple staff per store
+- Notifications (push, SMS) when an order moves
 - Pagination beyond `limit`
 - Native iOS and Android apps
 
 ## 13. Definition of done
 
-**Brief scope** (git tag `brief-complete`):
-- The brief's 4 workflow steps work through the API: an organizer creates an event, an attendee registers, a full event rejects new registrations, and a cancel frees the seat for someone else.
-- R1-R6 and R8-R10 each have a passing test on real PostgreSQL. The concurrency tests use real parallel connections. (R7, capacity change, comes right after.)
+- R1-R12 each have a passing test on real PostgreSQL. The concurrency tests use real parallel connections.
 - Errors use the shape and codes in section 7.
-- CI is green.
-- The README run steps work on a fresh clone.
-
-**Full build:**
-- R7 has a passing test.
 - The committed `openapi/openapi.json` matches the code (CI checks this).
 - W1-W6 are checked as their table in section 10 says.
 - O1-O3 have passing tests, and `docker compose up --build` serves the web client and the API on a fresh clone (CI checks both).
-- On the live demo, the proof page shows "No overbooking" on two runs in a row.
+- On the live demo, the proof page shows "No overselling" on two runs in a row.
 
 **End-to-end check:**
 
@@ -332,109 +268,18 @@ npm run migrate
 npm test
 ```
 
-Then start the API (`npm run dev`) and the web client (`npm --prefix web run dev`), open the proof page, and run "50 people, 10 seats" twice. Both runs must show exactly 10 seats taken and the "No overbooking" badge.
+Then start the API (`npm run dev`) and the web client (`npm --prefix web run dev`), open the proof page, and run "50 crews, 10 boxes" twice. Both runs must show exactly 10 orders taken and the "No overselling" badge.
 
-## 14. Jobsite supply (beyond the brief)
-
-The same platform pattern, applied to construction supply: a contractor on a jobsite needs material, a local supplier delivers it, and a driver takes the delivery. It sits next to the events API and changes nothing in it. It reuses the brief's hard part twice: a limited capacity that holds under a rush (S1), and a job that exactly one driver can take (S4).
-
-**Roles** (added to the role set of section 2):
-
-| Role | Can do |
-|---|---|
-| Supplier | Publish delivery slots, see the orders in their own slots |
-| Contractor | See slots, place an order in a slot, cancel their own order, see their own orders |
-| Driver | See open delivery jobs and their own, claim a job, mark their own job delivered |
-
-Admins also see every slot's orders. One person can hold several roles.
-
-**A delivery slot** is a time window in which a supplier can make a fixed number of deliveries (`capacity`, for example one per truck). **An order** books one delivery in a slot: what to bring (`items`) and where (`jobsite`). Once booked, an order is also a **delivery job** that drivers can claim.
-
-An order moves: `booked` → `claimed` (a driver took it) → `delivered`, or `booked` → `cancelled`.
-
-### Rules
-
-| ID | Rule | Source | Who is hurt if this breaks | Test |
-|---|---|---|---|---|
-| S1 | A slot never takes more orders than its capacity, even when many contractors order at the same moment. A slot that has started takes no new orders. | supply | A truck is promised to more jobsites than it can reach; a crew waits for material that never comes. | `S1 rejects an order when the slot is full`, `S1 50 parallel orders for 5 deliveries give exactly 5`, `S1 rejects an order after the slot starts` |
-| S2 | Placing an order is safe to retry. The client names the order with its own id; sending the same order again (same contractor, slot, items and jobsite) returns it as it is now (200), even if it was cancelled since, and books nothing more. Any other use of an existing id is refused, so a changed body is never silently dropped. | supply | A phone on a jobsite with weak signal resends and books two deliveries. | `S2 sending the same order twice books it once`, `S2 10 parallel retries of one order book it once`, `S2 an order id cannot be reused for another order` |
-| S3 | A contractor can cancel their own order until a driver claims it or the slot starts. The capacity comes back at once; cancelling again changes nothing. | supply | A driver drives to a jobsite that cancelled; a cancelled order keeps a truck blocked. | `S3 cancel frees the capacity once`, `S3 cannot cancel after a driver claimed the order`, `S3 rejects cancellation after the slot starts` |
-| S4 | Exactly one driver gets each delivery job, even when many drivers claim it at the same moment, and a cancel and a claim at the same moment never both go through. The same driver claiming again keeps the job. A job can be taken until it is cancelled or delivered, also after its slot starts (a late truck still delivers); the open-jobs list shows only upcoming slots. | supply | Two drivers drive to the same jobsite, or none does because each thought the other had it. | `S4 10 drivers claiming one job at once: exactly one gets it`, `S4 the same driver claiming twice keeps the job`, `S4 a cancelled order cannot be claimed`, `S3 S4 a parallel cancel and claim: exactly one wins` |
-| S5 | Only the driver who claimed a job can mark it delivered. Marking it again changes nothing. | supply | A delivery shows as done when nobody delivered it. | `S5 only the claiming driver can mark a job delivered` |
-| S6 | Only suppliers publish slots, only contractors order, only drivers claim. A supplier sees orders only in their own slots. | supply | One supplier reads another supplier's customers and jobsites. | `S6 a contractor cannot publish a slot`, `S6 a supplier cannot see another supplier's orders`, `S6 only contractors can place an order`, `S6 only drivers can claim a job` |
-| S7 | Privacy: no supply endpoint shows another user's email to a non-admin. A contractor sees only their own orders. Drivers see a job's items, jobsite and slot, never the contractor. | supply | Contact details of contractors leak to every driver and supplier. | `S7 no supply endpoint shows another user's email to a contractor, driver or supplier` |
-| S8 | Input limits: slot title 3-80 characters, area 2-80, capacity 1-50, start in the future and less than 1 year away, a valid IANA time zone; order items 3-500, jobsite 3-200; no NUL characters; unknown fields rejected. | supply (exact limits added) | Bad or huge input breaks pages or fills the database. | `S8 rejects invalid slot input`, `S8 rejects invalid order input` |
-
-`supply` = the construction-supply use case this section adds.
-
-### Permissions
-
-| Action | Contractor | Supplier (owner) | Supplier (other) | Driver | Admin |
-|---|---|---|---|---|---|
-| See slots | yes | yes | yes | yes | yes |
-| Publish a slot | no | yes | yes | no | no |
-| See a slot's orders | no | yes | no | no | yes |
-| Place, cancel and list their own orders | yes | no | no | no | no |
-| See jobs, claim a job, mark their own job delivered | no | no | no | yes | no |
-
-`test/unit/policy.test.ts` checks every cell, as for section 4.
-
-### Data model
-
-- **delivery_slots:** `id`, `supplier_id` → users, `title`, `area`, `starts_at`, `timezone`, `capacity` (1 or more), `booked_count` (0 to capacity, `CHECK`), `created_at`.
-- **orders:** `id` (chosen by the client, S2), `slot_id` → delivery_slots, `contractor_id` → users, `items`, `jobsite`, `status`, `driver_id` → users (set exactly when `claimed` or `delivered`), `created_at`, `claimed_at`, `delivered_at`, `cancelled_at` (each set exactly when the order reached that status).
-- Orders are never deleted (a trigger rejects `DELETE`; foreign keys use `ON DELETE RESTRICT`), as for registrations. `booked_count` equals the number of orders in the slot that are not cancelled.
-
-### API
-
-| Method | Path | Who | Success |
-|---|---|---|---|
-| GET | `/v1/slots` | any user | 200 upcoming slots, soonest first. Query: `supplier=me`, `limit` 1-50 (default 20) |
-| POST | `/v1/slots` | supplier | 201 the slot, with a `Location` header. Body: `{title, area, startsAt, timezone, capacity}` |
-| GET | `/v1/slots/{id}` | any user | 200 the slot |
-| GET | `/v1/slots/{id}/orders` | the slot's supplier, admin | 200 the slot's orders: contractor name, items, jobsite, status, driver name |
-| PUT | `/v1/slots/{id}/orders/{orderId}` | contractor | 201 a new order, or 200 the same order again. Body: `{items, jobsite}`. 404 if the slot does not exist. Safe to retry. |
-| DELETE | `/v1/orders/{orderId}` | the order's contractor | 204, also when already cancelled. 403 for another contractor's order, 404 if it does not exist. Safe to retry. |
-| GET | `/v1/me/orders` | contractor | 200 my orders, newest first. Query: `limit` 1-50 (default 20) |
-| GET | `/v1/jobs` | driver | 200 `{open, mine}`: jobs nobody has claimed in upcoming slots, and my claimed and delivered jobs; at most 50 in each list |
-| PUT | `/v1/jobs/{orderId}/driver` | driver | 200 the job, now mine; also when it was already mine. Safe to retry. |
-| PUT | `/v1/jobs/{orderId}/delivered` | the job's driver | 200 the job, delivered; also when it was already delivered. Safe to retry. |
-
-A slot answers `{id, title, area, startsAt, timezone, capacity, bookedCount, deliveriesLeft, supplier: {id, name}}`. `deliveriesLeft` is `capacity - bookedCount`, computed by the server.
-
-### Errors
-
-Added to the codes of section 7:
-
-| Code | Status | When |
-|---|---|---|
-| `SLOT_FULL` | 409 | The slot has no deliveries left (S1) |
-| `SLOT_STARTED` | 409 | The slot has started: no new orders and no cancellations (S3) |
-| `ORDER_ID_IN_USE` | 409 | The order id belongs to another contractor's or another slot's order (S2) |
-| `ORDER_CLAIMED` | 409 | A driver has claimed the order, so it can no longer be cancelled (S3) |
-| `JOB_TAKEN` | 409 | Another driver has claimed the job (S4) |
-| `JOB_NOT_OPEN` | 409 | The order is cancelled or delivered, so it cannot be claimed (S4) |
-
-### How the capacity and the job stay safe
-
-The same mechanisms as section 8:
-
-- **Order** (one transaction): `INSERT ... ON CONFLICT (id) DO NOTHING RETURNING`, then `UPDATE delivery_slots SET booked_count = booked_count + 1 WHERE id = $1 AND booked_count < capacity AND starts_at > clock_timestamp()`. If the insert returned nothing, the order exists: return it when it is the same contractor's order in the same slot (200), otherwise `ORDER_ID_IN_USE`. If the update matches no row, roll back and answer `SLOT_FULL` or `SLOT_STARTED`.
-- **Cancel** (one transaction): `UPDATE orders SET status = 'cancelled' ... WHERE id = $1 AND contractor_id = $2 AND status = 'booked'`, then, only if a row changed, `booked_count - 1` on the slot, guarded by the slot's start. Lock order is the order row, then the slot row, as for registrations.
-- **Claim:** one `UPDATE orders SET status = 'claimed', driver_id = $2 ... WHERE id = $1 AND status = 'booked' AND driver_id IS NULL`. Under READ COMMITTED a second claim waits for the first, re-checks its `WHERE`, and matches nothing. Then read the order: mine means 200 (a retry), another driver's means `JOB_TAKEN`, cancelled or delivered means `JOB_NOT_OPEN`.
-- **Deliver:** one `UPDATE ... SET status = 'delivered' WHERE id = $1 AND driver_id = $2 AND status = 'claimed'`; if nothing matched, read the order to tell a retry (already delivered, 200) from someone else's job (`FORBIDDEN`).
-- `CHECK` constraints back up each step: `booked_count` between 0 and capacity, and `driver_id` set exactly when the status is `claimed` or `delivered`.
-
-## 15. Running and monitoring (beyond the brief)
+## 14. Running and monitoring
 
 **One command.** `docker compose up --build` starts the database, loads the demo data (the same reset as W5, which applies the migrations first), then starts the API and the web client. Nothing but Docker is needed. The web client is on `http://localhost:8080` and forwards `/v1`, `/docs` and `/openapi.json` to the API, like the live demo. Each start loads fresh demo data into the same database `npm run db:up` starts, so it replaces data made by hand there. (The reset still refuses a database with people outside the seed file.)
 
-**Light monitoring, enough for an MVP.** Errors go to Sentry, every log line of a request carries its request id, one uptime check calls `/v1/health`, and one alert fires when a stored count differs from its rows. No tracing, metrics stack or dashboards yet.
+**Light monitoring, enough for an MVP.** Errors go to Sentry, every log line of a request carries its request id, one uptime check calls `/v1/health`, and one alert fires when a product's stock does not add up. No tracing, metrics stack or dashboards yet.
 
 | ID | Rule | Why | Test |
 |---|---|---|---|
 | O1 | Every response carries an `X-Request-Id` header, and every log line written while handling that request carries the same id (`reqId`). An incoming `X-Request-Id` of 1-128 letters, digits, `.`, `_`, `:` or `-` is kept, so a proxy's id links its log to ours; anything else is replaced by a new UUID. An id a client sets is not checked for uniqueness: it links lines, it does not prove where they came from. | A user's error report, a proxy log and our log line must point at the same request. A raw header copied into the log could forge log lines. | `O1 every response carries a request id`, `O1 every log line of a request carries its request id`, `O1 a safe incoming request id is kept and any other is replaced` |
 | O2 | A request that ends in a 500 is reported to the error tracker with its request id, method and route, and without headers or the body. Answers the client caused (4xx) are not reported. Without `SENTRY_DSN` the server reports nothing and only logs. | A server bug must reach us even when no one reads the logs. Client mistakes would bury it. Headers hold the identity. | `O2 an unexpected error is reported with its request id`, `O2 client errors are not reported`, `O2 error reports leave out the request and the user` |
-| O3 | The count check (`npm run check:counts`) lists every event whose `registered_count` differs from its active registrations, and every delivery slot whose `booked_count` differs from its orders that are not cancelled. It exits 1 when it finds any. | R1, R3 and S1 depend on the stored counts. A mismatch means a bug or a manual edit, and must raise an alert, not wait for a customer. | `O3 the count check passes when every count matches`, `O3 the count check names an event whose count differs`, `O3 the count check names a slot whose count differs` (mutants M12 and M13 make it count cancelled rows; a test must fail) |
+| O3 | The stock check (`npm run check:counts`) lists every product whose stock does not add up: what was received must equal what is on the shelf plus what orders that are not cancelled or declined hold. It exits 1 when it finds any. | R1 and R3 depend on the stored stock. A mismatch means a bug or a manual edit, and must raise an alert, not wait for a crew standing at an empty shelf. | `O3 the stock check passes when every product adds up`, `O3 the stock check names a product whose stock does not add up` (mutant M10 makes it count cancelled orders; a test must fail) |
 
-**Where the alerts go.** A scheduled GitHub workflow (`.github/workflows/monitor.yml`) runs every 30 minutes: it calls `/v1/health` on the live demo, then runs the count check on its database. A failed run is the alert: GitHub emails the person who last changed the workflow's schedule (here the repository owner), if their Actions notifications are on. Every 30 minutes, not every minute, because the free demo database sleeps when idle and each check wakes it. Limits, accepted for a demo: GitHub may run a schedule late, and it pauses schedules in a repository with no commits for 60 days, without an alert. So the live demo also has an outside uptime check: Sentry calls `/v1/health` every 20 minutes and opens an issue after 2 failed checks in a row (one failure can be the database waking). Production checks every minute, from more than one region.
+**Where the alerts go.** A scheduled GitHub workflow (`.github/workflows/monitor.yml`) runs every 30 minutes: it calls `/v1/health` on the live demo, then runs the stock check on its database. A failed run is the alert: GitHub emails the person who last changed the workflow's schedule (here the repository owner), if their Actions notifications are on. Every 30 minutes, not every minute, because the free demo database sleeps when idle and each check wakes it. Limits, accepted for a demo: GitHub may run a schedule late, and it pauses schedules in a repository with no commits for 60 days, without an alert. So the live demo also has an outside uptime check: Sentry calls `/v1/health` every 20 minutes and opens an issue after 2 failed checks in a row (one failure can be the database waking). Production checks every minute, from more than one region.

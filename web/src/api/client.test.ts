@@ -19,8 +19,8 @@ describe('unwrap', () => {
       type: 'about:blank',
       title: 'Conflict',
       status: 409,
-      code: 'EVENT_FULL',
-      detail: 'All 10 seats are taken.',
+      code: 'OUT_OF_STOCK',
+      detail: 'Only 3 box of Deck screws left.',
     };
     const api = createApi({
       baseUrl: 'http://api.test',
@@ -29,7 +29,7 @@ describe('unwrap', () => {
 
     const error = await unwrap(api.GET('/v1/me')).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ status: 409, problem: { code: 'EVENT_FULL' } });
+    expect(error).toMatchObject({ status: 409, problem: { code: 'OUT_OF_STOCK' } });
   });
 
   it('keeps the status when something in front of the API answers without a problem body', async () => {

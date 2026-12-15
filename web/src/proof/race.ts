@@ -1,26 +1,28 @@
 import { type Api, as, isProblem, unwrap } from '../api/client';
 import type { DemoPerson } from '../demo/people';
 
-// The proof page's race: one new event, then one registration per person,
-// all sent at the same moment. Everything here records what the server
-// answered; nothing decides who gets a seat (W1).
+// The proof page's race: one new product with a few boxes on the shelf,
+// then one order per crew, all sent at the same moment. Everything here
+// records what the server answered; nothing decides who gets a box (W1).
 
 export interface Preset {
   id: string;
   label: string;
-  capacity: number;
-  people: number;
+  stock: number;
+  crews: number;
 }
 
 export const PRESETS: Preset[] = [
-  { id: '50-for-10', label: '50 people, 10 seats', capacity: 10, people: 50 },
-  { id: '20-for-1', label: '20 people, 1 seat', capacity: 1, people: 20 },
+  { id: '50-for-10', label: '50 crews, 10 boxes', stock: 10, crews: 50 },
+  { id: '20-for-1', label: '20 crews, 1 box', stock: 1, crews: 20 },
 ];
 
-export type Outcome = 'seat' | 'full' | 'error';
+export type Outcome = 'box' | 'out' | 'error';
 
 export interface Attempt {
   person: DemoPerson;
+  /** The order id this crew sent. */
+  orderId: string;
   /** HTTP status; 0 when no answer came back. */
   status: number;
   code: string | null;
@@ -32,68 +34,65 @@ export interface Attempt {
 }
 
 export interface Race {
-  eventId: string;
-  title: string;
-  capacity: number;
+  storeId: string;
+  productId: string;
+  name: string;
+  stock: number;
   attempts: Attempt[];
 }
 
 export interface RaceDeps {
   api: Api;
-  organizer: DemoPerson;
+  /** Runs the proof store, so proof products never mix with real catalogs. */
+  supplier: DemoPerson;
+  storeId: string;
   crowd: DemoPerson[];
   /** A monotonic clock in milliseconds, for timings. */
   now: () => number;
-  /** Wall-clock time, for the event's title and start. */
+  /** Wall-clock time, for the product's name. */
   today: () => Date;
+  /** A new order id per order (R2). */
+  newId: () => string;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-/**
- * Proof events start late in the allowed year: upcoming lists are soonest
- * first and capped, so these sort after every real event instead of pushing
- * real ones off the end.
- */
-export const PROOF_EVENT_START_DAYS = 330;
+/** Where the proof orders go: the proof page's own fake jobsite. */
+export const PROOF_JOBSITE = { address: 'Proof page, gate A', lat: 33.4, lng: -112.2 };
 
-/** W3: every run gets its own event, so runs by different visitors never mix. */
-export async function createProofEvent(deps: RaceDeps, capacity: number, title: string) {
-  const start = new Date(deps.today().getTime() + PROOF_EVENT_START_DAYS * DAY_MS);
+/** W3: every run gets its own product, so runs by different visitors never mix. */
+export async function createProofProduct(deps: RaceDeps, stock: number, name: string) {
   return unwrap(
-    deps.api.POST('/v1/events', {
-      body: {
-        title,
-        description: 'Created by the proof page. Each run makes its own event.',
-        startsAt: start.toISOString(),
-        timezone: 'UTC',
-        capacity,
-      },
-      ...as(deps.organizer.id),
+    deps.api.POST('/v1/stores/{id}/products', {
+      params: { path: { id: deps.storeId } },
+      body: { name, unit: 'box', priceCents: 2297, stock },
+      ...as(deps.supplier.id),
     }),
   );
 }
 
 export async function runRace(deps: RaceDeps, preset: Preset): Promise<Race> {
-  const title = `Proof run ${deps.today().toISOString().slice(11, 19)} UTC`;
-  const event = await createProofEvent(deps, preset.capacity, title);
+  const name = `Proof screws ${deps.today().toISOString().slice(11, 19)} UTC`;
+  const product = await createProofProduct(deps, preset.stock, name);
   // All calls start in this one loop, before any answer can arrive.
   const attempts = await Promise.all(
-    deps.crowd.slice(0, preset.people).map((person) => register(deps, event.id, person)),
+    deps.crowd.slice(0, preset.crews).map((person) => order(deps, product.id, person)),
   );
-  return { eventId: event.id, title: event.title, capacity: event.capacity, attempts };
+  return { storeId: deps.storeId, productId: product.id, name: product.name, stock: product.stock, attempts };
 }
 
-/** One registration, sent as the given person. */
-export async function register(deps: RaceDeps, eventId: string, person: DemoPerson): Promise<Attempt> {
+/** One order for one box, sent as the given crew. */
+export async function order(deps: RaceDeps, productId: string, person: DemoPerson): Promise<Attempt> {
   const sentAt = deps.now();
+  const orderId = deps.newId();
   try {
-    const { response, data, error } = await deps.api.PUT('/v1/events/{id}/registrations/me', {
-      params: { path: { id: eventId } },
+    const { response, data, error } = await deps.api.PUT('/v1/orders/{orderId}', {
+      params: { path: { orderId } },
+      body: { storeId: deps.storeId, lines: [{ productId, quantity: 1 }], jobsite: PROOF_JOBSITE },
       ...as(person.id),
     });
     const code = isProblem(error) ? error.code : null;
     return {
       person,
+      orderId,
       status: response.status,
       code,
       outcome: outcomeOf(response.status, code),
@@ -102,20 +101,20 @@ export async function register(deps: RaceDeps, eventId: string, person: DemoPers
       body: response.ok ? data : error,
     };
   } catch {
-    return { person, status: 0, code: null, outcome: 'error', sentAt, doneAt: deps.now(), body: null };
+    return { person, orderId, status: 0, code: null, outcome: 'error', sentAt, doneAt: deps.now(), body: null };
   }
 }
 
 export function outcomeOf(status: number, code: string | null): Outcome {
-  if (status === 201) return 'seat';
-  if (status === 409 && code === 'EVENT_FULL') return 'full';
-  // Anything else, a 200 "already registered" included, is not what a race
-  // of different people should get, so it shows as an error.
+  if (status === 201) return 'box';
+  if (status === 409 && code === 'OUT_OF_STOCK') return 'out';
+  // Anything else, a 200 "same order again" included, is not what a race of
+  // different crews should get, so it shows as an error.
   return 'error';
 }
 
 export function tally(attempts: Attempt[]): Record<Outcome, number> {
-  const counts: Record<Outcome, number> = { seat: 0, full: 0, error: 0 };
+  const counts: Record<Outcome, number> = { box: 0, out: 0, error: 0 };
   for (const attempt of attempts) counts[attempt.outcome] += 1;
   return counts;
 }
@@ -151,45 +150,58 @@ export function timing(attempts: Attempt[]): Timing {
 }
 
 export interface ReadBack {
-  /** The event's stored seat count. */
-  registeredCount: number;
-  /** Active registrations in the attendee list. */
-  activeRows: number;
+  /** What the product read back says is left on the shelf. */
+  stock: number;
+  /** The store's orders that hold this product. */
+  orders: number;
 }
 
-/** Reads the event and its attendee list back, as the organizer who owns it. */
-export async function readBack(deps: RaceDeps, eventId: string): Promise<ReadBack> {
-  const [event, attendees] = await Promise.all([
-    unwrap(deps.api.GET('/v1/events/{id}', { params: { path: { id: eventId } }, ...as(deps.organizer.id) })),
+/** Reads the product and the store's orders back, as the supplier who runs the store. */
+export async function readBack(deps: RaceDeps, race: Pick<Race, 'productId' | 'name'>): Promise<ReadBack> {
+  const [catalog, orders] = await Promise.all([
     unwrap(
-      deps.api.GET('/v1/events/{id}/registrations', { params: { path: { id: eventId } }, ...as(deps.organizer.id) }),
+      deps.api.GET('/v1/stores/{id}/products', {
+        params: { path: { id: deps.storeId }, query: { q: race.name, limit: 50 } },
+        ...as(deps.supplier.id),
+      }),
+    ),
+    unwrap(
+      deps.api.GET('/v1/stores/{id}/orders', {
+        params: { path: { id: deps.storeId }, query: { limit: 50 } },
+        ...as(deps.supplier.id),
+      }),
     ),
   ]);
-  return { registeredCount: event.registeredCount, activeRows: attendees.registrations.length };
+  const product = catalog.products.find((p) => p.id === race.productId);
+  return {
+    stock: product?.stock ?? -1,
+    orders: orders.orders.filter((o) => o.lines.some((line) => line.productId === race.productId)).length,
+  };
 }
 
 export interface CheckedNumber {
   label: string;
   value: number;
-  /** Whether this number equals the capacity. */
+  /** What this number must be. */
+  expected: number;
   matches: boolean;
 }
 
 export interface Verdict {
-  noOverbooking: boolean;
+  noOverselling: boolean;
   numbers: CheckedNumber[];
 }
 
 /**
- * W4: "No overbooking" only when all three numbers equal the capacity: the
- * seats the responses gave out, the event's count, and the attendee list.
- * It compares numbers the server returned; it is not a seat rule (W1).
+ * W4: "No overselling" only when the boxes the responses gave out and the
+ * store's orders both equal the stock, and the shelf reads back empty. It
+ * compares numbers the server returned; it is not a stock rule (W1).
  */
-export function verdict(capacity: number, seatsGiven: number, back: ReadBack): Verdict {
+export function verdict(stock: number, boxesGiven: number, back: ReadBack): Verdict {
   const numbers = [
-    { label: 'Got a seat (201 answers)', value: seatsGiven },
-    { label: "Event's registered count", value: back.registeredCount },
-    { label: 'Active rows in the attendee list', value: back.activeRows },
-  ].map((n) => ({ ...n, matches: n.value === capacity }));
-  return { noOverbooking: numbers.every((n) => n.matches), numbers };
+    { label: 'Got a box (201 answers)', value: boxesGiven, expected: stock },
+    { label: "The store's orders for it", value: back.orders, expected: stock },
+    { label: 'Left on the shelf', value: back.stock, expected: 0 },
+  ].map((n) => ({ ...n, matches: n.value === n.expected }));
+  return { noOverselling: numbers.every((n) => n.matches), numbers };
 }

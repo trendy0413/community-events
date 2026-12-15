@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSeedData, seedPeople } from '../../src/db/seed.js';
+import { loadSeedData, seedPeople, seedStores } from '../../src/db/seed.js';
 
 describe('seed data', () => {
   it('W5 seed data holds only @example.com people', () => {
@@ -16,37 +16,38 @@ describe('seed data', () => {
     expect(new Set(people.map((p) => p.email.toLowerCase())).size).toBe(people.length);
   });
 
-  it('gives every seeded event an organizer who has the organizer role', () => {
+  it('gives every store a supplier, and every order a contractor and, when taken, a driver', () => {
     const data = loadSeedData();
-    const organizers = new Set(
-      seedPeople(data)
-        .filter((p) => p.roles.includes('organizer'))
-        .map((p) => p.id),
-    );
+    const rolesOf = new Map(seedPeople(data).map((person) => [person.id, person.roles]));
 
-    for (const event of data.events) expect(organizers.has(event.organizerId)).toBe(true);
+    for (const store of seedStores(data)) expect(rolesOf.get(store.supplierId)).toContain('supplier');
+    for (const order of data.orders) {
+      expect(rolesOf.get(order.contractorId)).toContain('contractor');
+      if (order.driverId) expect(rolesOf.get(order.driverId)).toContain('driver');
+    }
   });
 
-  it('gives every slot a supplier, and every order a contractor and, when taken, a driver', () => {
+  it('gives every seeded order enough stock', () => {
     const data = loadSeedData();
-    const rolesOf = new Map(seedPeople(data).map((p) => [p.id, p.roles]));
-
-    for (const slot of data.slots) {
-      expect(rolesOf.get(slot.supplierId)).toContain('supplier');
-      for (const order of slot.orders) {
-        expect(rolesOf.get(order.contractorId)).toContain('contractor');
-        if (order.driverId) expect(rolesOf.get(order.driverId)).toContain('driver');
+    const stock = new Map(data.stores.flatMap((store) => store.products.map((product) => [product.id, product.stock])));
+    for (const order of data.orders) {
+      for (const line of order.lines) {
+        const left = (stock.get(line.productId) ?? 0) - line.quantity;
+        expect(left, `${order.id} ${line.productId}`).toBeGreaterThanOrEqual(0);
+        stock.set(line.productId, left);
       }
     }
-    expect(data.supplyProof.drivers.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('gives proof runs two organizers and a crowd of 50 who can only attend', () => {
-    const { proofOrganizer, otherProofOrganizer, crowd } = loadSeedData();
+  it('gives proof runs two suppliers, a crowd of 50 contractors and drivers', () => {
+    const { proof } = loadSeedData();
 
-    expect(proofOrganizer.roles).toEqual(['organizer']);
-    expect(otherProofOrganizer.roles).toEqual(['organizer']);
-    expect(crowd).toHaveLength(50);
-    for (const person of crowd) expect(person.roles).toEqual(['attendee']);
+    expect(proof.supplier.roles).toEqual(['supplier']);
+    expect(proof.otherSupplier.roles).toEqual(['supplier']);
+    expect(proof.store.supplierId).toBe(proof.supplier.id);
+    expect(proof.otherStore.supplierId).toBe(proof.otherSupplier.id);
+    expect(proof.crowd).toHaveLength(50);
+    for (const person of proof.crowd) expect(person.roles).toEqual(['contractor']);
+    expect(proof.drivers.length).toBeGreaterThanOrEqual(2);
   });
 });

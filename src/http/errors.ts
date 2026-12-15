@@ -9,16 +9,13 @@ const STATUS_BY_CODE = {
   UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
-  EVENT_FULL: 409,
-  EVENT_STARTED: 409,
-  CAPACITY_BELOW_REGISTERED: 409,
-  // The supply flow (SPEC section 14).
-  SLOT_FULL: 409,
-  SLOT_STARTED: 409,
+  OUT_OF_STOCK: 409,
   ORDER_ID_IN_USE: 409,
   ORDER_CLAIMED: 409,
+  ORDER_NOT_PLACED: 409,
   JOB_TAKEN: 409,
   JOB_NOT_OPEN: 409,
+  JOB_NOT_PICKED_UP: 409,
   INTERNAL_ERROR: 500,
 } as const;
 
@@ -93,7 +90,7 @@ export const frameworkErrors: NonNullable<FastifyServerOptions['frameworkErrors'
 export interface ErrorReport {
   requestId: string;
   method: string;
-  /** The route pattern, for example /v1/events/:id, so ids never group apart. */
+  /** The route pattern, for example /v1/orders/:orderId, so ids never group apart. */
   route: string;
 }
 

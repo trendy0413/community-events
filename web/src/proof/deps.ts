@@ -1,12 +1,14 @@
 import { api } from '../api/client';
-import { crowd, proofOrganizer } from '../demo/people';
+import { proof } from '../demo/people';
 import type { RaceDeps } from './race';
 
-/** The proof page's calls go to the live API, as the proof organizer and the crowd. */
+/** The proof page's calls go to the live API, as the proof supplier and the crowd, in the proof store. */
 export const deps: RaceDeps = {
   api,
-  organizer: proofOrganizer,
-  crowd,
+  supplier: proof.supplier,
+  storeId: proof.store.id,
+  crowd: proof.crowd,
   now: () => performance.now(),
   today: () => new Date(),
+  newId: () => crypto.randomUUID(),
 };

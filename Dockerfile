@@ -1,4 +1,4 @@
-# The API, for `docker compose up` (SPEC section 15). It runs the TypeScript
+# The API, for `docker compose up` (SPEC section 14). It runs the TypeScript
 # sources through tsx, as `npm run dev` does, so there is no build step to
 # drift from what the tests run.
 FROM node:24-alpine

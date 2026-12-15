@@ -2,131 +2,121 @@
   {
     "id": "M1",
     "rule": "R1",
-    "breaks": "takeSeat no longer checks for a free seat",
-    "file": "src/modules/registrations/repository.ts",
-    "find": "    .whereRef('registered_count', '<', 'capacity')\n    .where('starts_at', '>', sql<Date>`clock_timestamp()`)\n",
-    "replace": "    .where('starts_at', '>', sql<Date>`clock_timestamp()`)\n",
-    "tests": ["test/integration/registrations.test.ts"],
+    "breaks": "an order no longer checks that the stock is on the shelf",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .where('stock', '>=', quantity)\n",
+    "replace": "",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
     "pattern": "R1 "
   },
   {
     "id": "M2",
     "rule": "R2",
-    "breaks": "register no longer returns the existing registration on a retry",
-    "file": "src/modules/registrations/repository.ts",
-    "find": "    .onConflict((oc) => oc.columns(['event_id', 'attendee_id']).where('status', '=', sql.lit('active')).doNothing())\n",
+    "breaks": "a resent order is inserted again instead of found",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .onConflict((oc) => oc.column('id').doNothing())\n",
     "replace": "",
-    "tests": ["test/integration/registrations.test.ts"],
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
     "pattern": "R2 "
   },
   {
     "id": "M3",
     "rule": "R3",
-    "breaks": "cancel frees a seat even when nothing was cancelled",
-    "file": "src/modules/registrations/service.ts",
-    "find": "    if (!cancelled) {\n      if (!(await findEventSeatState(trx, eventId))) throw notFound();\n      return { cancelled: false };\n    }\n",
-    "replace": "    if (!cancelled && !(await findEventSeatState(trx, eventId))) throw notFound();\n",
-    "tests": ["test/integration/registrations.test.ts"],
+    "breaks": "cancel puts stock back even when nothing was cancelled",
+    "file": "src/modules/orders/service.ts",
+    "find": "      if (await cancelOpenOrder(trx, orderId, contractorId)) {\n        await returnStock(trx, orderId);\n        return { cancelled: true };\n      }\n",
+    "replace": "      const changed = await cancelOpenOrder(trx, orderId, contractorId);\n      await returnStock(trx, orderId);\n      if (changed) return { cancelled: true };\n",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
     "pattern": "R3 "
   },
   {
     "id": "M4",
     "rule": "R4",
-    "breaks": "takeSeat no longer checks that the event has not started",
-    "file": "src/modules/registrations/repository.ts",
-    "find": "    .whereRef('registered_count', '<', 'capacity')\n    .where('starts_at', '>', sql<Date>`clock_timestamp()`)\n",
-    "replace": "    .whereRef('registered_count', '<', 'capacity')\n",
-    "tests": ["test/integration/registrations.test.ts"],
+    "breaks": "a claim no longer checks that nobody has the job",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .where('status', '=', 'confirmed')\n    .where('driver_id', 'is', null)\n",
+    "replace": "    .where('status', 'in', ['confirmed', 'claimed'])\n",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
     "pattern": "R4 "
   },
   {
     "id": "M5",
-    "rule": "R5",
-    "breaks": "anyone may create an event",
-    "file": "src/auth/policy.ts",
-    "find": "    case 'event:create':\n      return has('organizer');\n",
-    "replace": "    case 'event:create':\n      return true;\n",
-    "tests": ["test/integration/api.test.ts"],
-    "pattern": "R5 "
+    "rule": "R4",
+    "breaks": "a driver can take an order the store has not confirmed",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .where('status', '=', 'confirmed')\n    .where('driver_id', 'is', null)\n",
+    "replace": "    .where('status', 'in', ['placed', 'confirmed'])\n    .where('driver_id', 'is', null)\n",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R4 "
   },
   {
     "id": "M6",
-    "rule": "R6",
-    "breaks": "any organizer may see any event's attendee list",
-    "file": "src/auth/policy.ts",
-    "find": "      return has('admin') || (has('organizer') && owns);\n",
-    "replace": "      return has('admin') || has('organizer');\n",
-    "tests": ["test/unit/policy.test.ts"],
-    "pattern": ""
+    "rule": "R5",
+    "breaks": "any driver can pick up a job",
+    "file": "src/modules/orders/repository.ts",
+    "find": "    .where('driver_id', '=', driverId)\n    .where('status', '=', 'claimed')\n",
+    "replace": "    .where('status', '=', 'claimed')\n",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R5 "
   },
   {
     "id": "M7",
-    "rule": "R7",
-    "breaks": "the capacity change no longer checks the seats already taken",
-    "file": "src/modules/events/repository.ts",
-    "find": "    .where('registered_count', '<=', capacity)\n",
-    "replace": "",
-    "tests": ["test/integration/api-reads.test.ts"],
-    "pattern": "R7 "
+    "rule": "R6",
+    "breaks": "any supplier may change any store's catalog",
+    "file": "src/auth/policy.ts",
+    "find": "      return has('supplier') && owns;\n",
+    "replace": "      return has('supplier');\n",
+    "tests": [
+      "test/integration/api.test.ts"
+    ],
+    "pattern": "R6 "
   },
   {
     "id": "M8",
-    "rule": "S1",
-    "breaks": "takeDelivery no longer checks for a delivery left",
-    "file": "src/modules/supply/repository.ts",
-    "find": "    .whereRef('booked_count', '<', 'capacity')\n",
+    "rule": "R11",
+    "breaks": "stores are no longer sorted by distance",
+    "file": "src/modules/stores/repository.ts",
+    "find": "      .orderBy(distance)\n",
     "replace": "",
-    "tests": ["test/integration/supply.test.ts"],
-    "pattern": "S1 "
+    "tests": [
+      "test/integration/api.test.ts"
+    ],
+    "pattern": "R11 "
   },
   {
     "id": "M9",
-    "rule": "S4",
-    "breaks": "a claim no longer checks that nobody has the job",
-    "file": "src/modules/supply/repository.ts",
-    "find": "    .where('status', '=', 'booked')\n    .where('driver_id', 'is', null)\n",
-    "replace": "    .where('status', 'in', ['booked', 'claimed'])\n",
-    "tests": ["test/integration/supply.test.ts"],
-    "pattern": "S4 "
+    "rule": "R12",
+    "breaks": "the items total ignores the quantity",
+    "file": "src/modules/orders/repository.ts",
+    "find": "sum + line.quantity * line.unit_price_cents",
+    "replace": "sum + line.unit_price_cents",
+    "tests": [
+      "test/integration/orders.test.ts"
+    ],
+    "pattern": "R12 "
   },
   {
     "id": "M10",
-    "rule": "S1",
-    "breaks": "an order no longer checks that the slot has not started",
-    "file": "src/modules/supply/repository.ts",
-    "find": "    .whereRef('booked_count', '<', 'capacity')\n    .where('starts_at', '>', sql<Date>`clock_timestamp()`)\n",
-    "replace": "    .whereRef('booked_count', '<', 'capacity')\n",
-    "tests": ["test/integration/supply.test.ts"],
-    "pattern": "S1 "
-  },
-  {
-    "id": "M11",
-    "rule": "S3",
-    "breaks": "a cancel no longer checks that the slot has not started",
-    "file": "src/modules/supply/repository.ts",
-    "find": "    .set((eb) => ({ booked_count: eb('booked_count', '-', 1) }))\n    .where('id', '=', slotId)\n    .where('starts_at', '>', sql<Date>`clock_timestamp()`)\n",
-    "replace": "    .set((eb) => ({ booked_count: eb('booked_count', '-', 1) }))\n    .where('id', '=', slotId)\n",
-    "tests": ["test/integration/supply.test.ts"],
-    "pattern": "S3 "
-  },
-  {
-    "id": "M12",
     "rule": "O3",
-    "breaks": "the count check counts cancelled registrations too",
+    "breaks": "the stock check counts cancelled orders as holding stock",
     "file": "src/db/count-drift.ts",
-    "find": ".leftJoin('registrations as r', (join) => join.onRef('r.event_id', '=', 'e.id').on('r.status', '=', 'active'))",
-    "replace": ".leftJoin('registrations as r', (join) => join.onRef('r.event_id', '=', 'e.id'))",
-    "tests": ["test/integration/count-drift.test.ts"],
-    "pattern": "O3 "
-  },
-  {
-    "id": "M13",
-    "rule": "O3",
-    "breaks": "the count check counts cancelled orders too",
-    "file": "src/db/count-drift.ts",
-    "find": ".leftJoin('orders as o', (join) => join.onRef('o.slot_id', '=', 's.id').on('o.status', '<>', 'cancelled'))",
-    "replace": ".leftJoin('orders as o', (join) => join.onRef('o.slot_id', '=', 's.id'))",
-    "tests": ["test/integration/count-drift.test.ts"],
+    "find": "FILTER (WHERE o.status NOT IN ('cancelled', 'declined'))",
+    "replace": "FILTER (WHERE o.status <> 'declined')",
+    "tests": [
+      "test/integration/count-drift.test.ts"
+    ],
     "pattern": "O3 "
   }
 ]

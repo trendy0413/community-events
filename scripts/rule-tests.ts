@@ -1,15 +1,15 @@
 // Traceability between docs/SPEC.md and the test suite.
 // A rule test is a test whose title starts with one or more rule IDs,
-// for example "R1 rejects registration when the event is full" or
-// "R1 R3 mixed registers and cancels keep the count equal to the active rows".
+// for example "R1 rejects an order when the stock is short" or
+// "R1 R3 mixed orders and cancels keep the stock adding up".
 
-// R: the brief's rules, S: the supply flow (SPEC section 14), W: the web
-// client, O: running and monitoring (SPEC section 15).
-const ID = String.raw`[RSWO]\d+`;
+// R: the product's rules (SPEC section 3), W: the web
+// client, O: running and monitoring (SPEC section 14).
+const ID = String.raw`[RWO]\d+`;
 const RULE_ROW = new RegExp(String.raw`^\|\s*(${ID})\s*\|`);
 const CITED_IDS = new RegExp(String.raw`^((?:${ID}\s+)+)`);
 // it(...) or test(...), but not someObject.test(...). Titles may contain
-// escaped quotes, as in 'another organizer\'s event'.
+// escaped quotes, as in 'another supplier\'s store'.
 const TEST_CALL = /(?<![.\w$])(?:it|test)(?:\.(?:concurrent|sequential))*\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g;
 // Modifiers that stop a test from running, or make it pass while the rule is
 // broken. A rule test with one of these would look covered without being so.
@@ -55,7 +55,7 @@ export function parseSpecRules(spec: string): SpecRule[] {
 export function specProblems(rules: SpecRule[]): string[] {
   const problems: string[] = [];
   for (const rule of rules) {
-    // Backend rules (R, S and O) are always tested. Web rules (W) may be checked
+    // Backend rules (R and O) are always tested. Web rules (W) may be checked
     // by review or lint instead, as their "How checked" column says.
     if (!rule.id.startsWith('W') && rule.expectedTests.length === 0) {
       problems.push(`${rule.id} lists no test in docs/SPEC.md`);

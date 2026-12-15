@@ -2,15 +2,11 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
-import { register } from '../modules/registrations/service.js';
-import { claim, placeOrder } from '../modules/supply/service.js';
+import { cancelOrder, claim, confirmOrder, declineOrder, markDelivered, pickUp, placeOrder } from '../modules/orders/service.js';
 import type { Db } from './client.js';
 import { ROLES, type Database } from './schema.js';
 
 const SEED_FILE = path.resolve(import.meta.dirname, '../../seed/personas.json');
-
-/** Wall-clock time in a time zone, 24-hour HH:MM. */
-const LocalTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
 const Person = z.object({
   id: z.uuid(),
@@ -19,77 +15,77 @@ const Person = z.object({
   roles: z.array(z.enum(ROLES)).min(1),
 });
 
+const StoreBase = z.object({
+  id: z.uuid(),
+  supplierId: z.uuid(),
+  name: z.string().min(2).max(80),
+  address: z.string().min(3).max(200),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+const Product = z.object({
+  id: z.uuid(),
+  name: z.string().min(2).max(80),
+  unit: z.string().min(1).max(40),
+  priceCents: z.number().int().min(0),
+  stock: z.number().int().min(0),
+});
+
+/** How far the demo reset takes a seeded order, through the order service. */
+const Step = z.enum(['placed', 'confirmed', 'claimed', 'picked_up', 'delivered', 'cancelled', 'declined']);
+
 const SeedSchema = z
   .object({
     /** The people a visitor can switch between. */
     people: z.array(Person),
-    /** Owns the events that proof runs create, so they stay apart from the people's own. */
-    proofOrganizer: Person,
-    /** "Another organizer" in the proof page's permission checks. */
-    otherProofOrganizer: Person,
-    /** Attendees for proof runs and for the seats the demo reset takes. */
-    crowd: z.array(Person),
-    events: z.array(
+    stores: z.array(StoreBase.extend({ products: z.array(Product) })),
+    orders: z.array(
       z.object({
         id: z.uuid(),
-        organizerId: z.uuid(),
-        title: z.string().min(3).max(80),
-        description: z.string().max(500),
-        startsInDays: z.number().int().min(1).max(300),
-        /** Wall-clock start time in the event's time zone. */
-        localTime: LocalTime,
-        timezone: z.string().min(1),
-        capacity: z.number().int().min(1).max(500),
-        /** Seats the demo reset takes, by the first crowd members. */
-        crowdRegistrations: z.number().int().min(0),
+        contractorId: z.uuid(),
+        storeId: z.uuid(),
+        jobsite: z.object({ address: z.string().min(3).max(200), lat: z.number(), lng: z.number() }),
+        lines: z.array(z.object({ productId: z.uuid(), quantity: z.number().int().min(1).max(99) })).min(1),
+        step: Step,
+        /** The driver who takes the job, for the claimed steps and after. */
+        driverId: z.uuid().optional(),
       }),
     ),
-    /** The proof page's supply race: one order, and the drivers who all try to take it. */
-    supplyProof: z.object({ supplier: Person, contractor: Person, drivers: z.array(Person).min(2) }),
-    /** Delivery slots (SPEC section 14), with the orders the demo reset places in them. */
-    slots: z.array(
-      z.object({
-        id: z.uuid(),
-        supplierId: z.uuid(),
-        title: z.string().min(3).max(80),
-        area: z.string().min(2).max(80),
-        startsInDays: z.number().int().min(1).max(300),
-        localTime: LocalTime,
-        timezone: z.string().min(1),
-        capacity: z.number().int().min(1).max(50),
-        orders: z.array(
-          z.object({
-            id: z.uuid(),
-            contractorId: z.uuid(),
-            items: z.string().min(3).max(500),
-            jobsite: z.string().min(3).max(200),
-            /** A driver who has taken the delivery job. */
-            driverId: z.uuid().optional(),
-          }),
-        ),
-      }),
-    ),
+    /** Proof-page machinery: kept apart from the people's own stores and orders (W3). */
+    proof: z.object({
+      supplier: Person,
+      /** "Another supplier" in the proof page's permission checks. */
+      otherSupplier: Person,
+      /** Places the order that the drivers race for. */
+      contractor: Person,
+      store: StoreBase,
+      otherStore: StoreBase,
+      /** Contractors who all order the last boxes at once. */
+      crowd: z.array(Person),
+      drivers: z.array(Person).min(2),
+    }),
   })
   .superRefine((data, ctx) => {
-    data.events.forEach((event, index) => {
-      if (event.crowdRegistrations > Math.min(event.capacity, data.crowd.length)) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['events', index, 'crowdRegistrations'],
-          message: 'Must fit the capacity and the crowd',
-        });
-      }
-    });
-    data.slots.forEach((slot, index) => {
-      if (slot.orders.length > slot.capacity) {
-        ctx.addIssue({ code: 'custom', path: ['slots', index, 'orders'], message: 'Must fit the capacity' });
-      }
-    });
-    // A duplicate would only fail in the reset, after the wipe has committed.
-    const orderIds = data.slots.flatMap((slot) => slot.orders.map((order) => order.id));
+    // A mistake here would only fail in the reset, after the wipe has committed.
+    const orderIds = data.orders.map((order) => order.id);
     if (new Set(orderIds).size !== orderIds.length) {
-      ctx.addIssue({ code: 'custom', path: ['slots'], message: 'Order ids must be unique' });
+      ctx.addIssue({ code: 'custom', path: ['orders'], message: 'Order ids must be unique' });
     }
+    data.orders.forEach((order, index) => {
+      const store = data.stores.find((candidate) => candidate.id === order.storeId);
+      if (!store) {
+        ctx.addIssue({ code: 'custom', path: ['orders', index, 'storeId'], message: 'Must be a seeded store' });
+        return;
+      }
+      if (!order.lines.every((line) => store.products.some((product) => product.id === line.productId))) {
+        ctx.addIssue({ code: 'custom', path: ['orders', index, 'lines'], message: "Must be in the store's catalog" });
+      }
+      const needsDriver = ['claimed', 'picked_up', 'delivered'].includes(order.step);
+      if (needsDriver !== (order.driverId !== undefined)) {
+        ctx.addIssue({ code: 'custom', path: ['orders', index, 'driverId'], message: 'Exactly the claimed steps have a driver' });
+      }
+    });
   });
 
 export type SeedData = z.infer<typeof SeedSchema>;
@@ -100,47 +96,62 @@ export function loadSeedData(): SeedData {
 
 /** Every user in the seed file. */
 export function seedPeople(data: SeedData): SeedData['people'] {
-  const { supplier, contractor, drivers } = data.supplyProof;
-  return [...data.people, data.proofOrganizer, data.otherProofOrganizer, ...data.crowd, supplier, contractor, ...drivers];
+  const { supplier, otherSupplier, contractor, crowd, drivers } = data.proof;
+  return [...data.people, supplier, otherSupplier, contractor, ...crowd, ...drivers];
+}
+
+/** Every store in the seed file, the proof stores included (with no products). */
+export function seedStores(data: SeedData): z.infer<typeof StoreBase>[] {
+  const stores = data.stores.map((store) => ({
+    id: store.id,
+    supplierId: store.supplierId,
+    name: store.name,
+    address: store.address,
+    lat: store.lat,
+    lng: store.lng,
+  }));
+  return [...stores, data.proof.store, data.proof.otherStore];
 }
 
 /**
- * Upserts the demo people, events and delivery slots. Safe to run again:
- * fixed IDs, and start times move forward so they stay upcoming.
- * Registrations and orders are not seeded here; the counts must change only
- * through their services.
+ * Upserts the demo people, stores and catalogs. Safe to run again: fixed
+ * ids, and stock is left alone on a product that exists, because orders
+ * hold part of it (O3). Orders are not seeded here; stock must change only
+ * through the order service.
  */
-export async function seed(db: Db, now: Date = new Date()): Promise<{ people: number; events: number; slots: number }> {
+export async function seed(db: Db): Promise<{ people: number; stores: number; products: number }> {
   const data = loadSeedData();
-  await db.transaction().execute((trx) => upsertSeedRows(trx, data, now));
-  return { people: seedPeople(data).length, events: data.events.length, slots: data.slots.length };
+  await db.transaction().execute((trx) => upsertSeedRows(trx, data));
+  return {
+    people: seedPeople(data).length,
+    stores: seedStores(data).length,
+    products: data.stores.reduce((sum, store) => sum + store.products.length, 0),
+  };
 }
 
 export interface ResetResult {
   people: number;
-  events: number;
-  registrations: number;
-  slots: number;
+  stores: number;
+  products: number;
   orders: number;
 }
 
 /**
- * Empties the demo database and seeds it again, then takes each event's
- * `crowdRegistrations` seats and places each slot's orders. Refuses to run when the database holds a user
- * who is not in the seed file: the demo has no sign-up, so such a user means
- * this is not a demo database.
+ * Empties the demo database and seeds it again, then places each seeded
+ * order and takes it to its step through the order service. Refuses to run
+ * when the database holds a user who is not in the seed file: the demo has
+ * no sign-up, so such a user means this is not a demo database.
  *
- * The seats are taken after the wipe has committed. If that step fails, the
- * events are there with fewer seats taken, and running the reset again
+ * The orders are placed after the wipe has committed. If that step fails,
+ * the stores are there with fewer orders, and running the reset again
  * fixes it.
  */
-export async function resetDemo(db: Db, now: Date = new Date()): Promise<ResetResult> {
+export async function resetDemo(db: Db): Promise<ResetResult> {
   const data = loadSeedData();
-  const people = seedPeople(data);
 
   for (let attempt = 1; ; attempt++) {
     try {
-      await db.transaction().execute((trx) => wipeAndSeed(trx, data, now));
+      await db.transaction().execute((trx) => wipeAndSeed(trx, data));
       break;
     } catch (error) {
       // API requests lock these tables in other orders, so one that arrives
@@ -150,28 +161,25 @@ export async function resetDemo(db: Db, now: Date = new Date()): Promise<ResetRe
     }
   }
 
-  // Through the registration service, the only code that changes
-  // registered_count. Each (event, person) pair is distinct, so no two calls
-  // race for one registration.
-  const seats = data.events.flatMap((event) =>
-    data.crowd.slice(0, event.crowdRegistrations).map((person) => ({ eventId: event.id, attendeeId: person.id })),
-  );
-  await Promise.all(seats.map(({ eventId, attendeeId }) => register(db, eventId, attendeeId)));
-
-  // Orders, then the drivers' claims, through the supply service, which keeps
-  // booked_count. Each order has its own id, so they do not race each other.
-  const orders = data.slots.flatMap((slot) => slot.orders.map((order) => ({ slotId: slot.id, ...order })));
-  await Promise.all(
-    orders.map((order) => placeOrder(db, order.slotId, order.id, order.contractorId, { items: order.items, jobsite: order.jobsite })),
-  );
-  await Promise.all(orders.flatMap((order) => (order.driverId ? [claim(db, order.id, order.driverId)] : [])));
+  // One after another: orders from one store share products, and the
+  // service would serialize them on the product rows anyway.
+  for (const order of data.orders) {
+    await placeOrder(db, order.id, order.contractorId, { storeId: order.storeId, lines: order.lines, jobsite: order.jobsite });
+    if (order.step === 'cancelled') await cancelOrder(db, order.id, order.contractorId);
+    if (order.step === 'declined') await declineOrder(db, order.id);
+    if (['confirmed', 'claimed', 'picked_up', 'delivered'].includes(order.step)) await confirmOrder(db, order.id);
+    if (order.driverId) {
+      await claim(db, order.id, order.driverId);
+      if (order.step !== 'claimed') await pickUp(db, order.id, order.driverId);
+      if (order.step === 'delivered') await markDelivered(db, order.id, order.driverId);
+    }
+  }
 
   return {
-    people: people.length,
-    events: data.events.length,
-    registrations: seats.length,
-    slots: data.slots.length,
-    orders: orders.length,
+    people: seedPeople(data).length,
+    stores: seedStores(data).length,
+    products: data.stores.reduce((sum, store) => sum + store.products.length, 0),
+    orders: data.orders.length,
   };
 }
 
@@ -183,10 +191,10 @@ function isDeadlock(error: unknown): boolean {
 }
 
 /** One transaction: if any step fails, the old data stays. */
-async function wipeAndSeed(trx: Kysely<Database>, data: SeedData, now: Date): Promise<void> {
+async function wipeAndSeed(trx: Kysely<Database>, data: SeedData): Promise<void> {
   // Locked first, so no user can be added between the check and the wipe.
   // API requests wait for the commit instead of seeing half-filled tables.
-  await sql`LOCK TABLE orders, delivery_slots, registrations, events, users IN ACCESS EXCLUSIVE MODE`.execute(trx);
+  await sql`LOCK TABLE order_lines, orders, products, stores, users IN ACCESS EXCLUSIVE MODE`.execute(trx);
   const stranger = await trx
     .selectFrom('users')
     .select('id')
@@ -196,14 +204,14 @@ async function wipeAndSeed(trx: Kysely<Database>, data: SeedData, now: Date): Pr
   if (stranger) {
     throw new Error('demo reset: this database has users that are not in seed/personas.json, so it is not wiped');
   }
-  // All tables at once: TRUNCATE skips the no-delete triggers on
-  // registrations and orders, and emptying them together keeps the counts
-  // and the rows in step (SPEC sections 5 and 14).
-  await sql`TRUNCATE orders, delivery_slots, registrations, events, users`.execute(trx);
-  await upsertSeedRows(trx, data, now);
+  // All tables at once: TRUNCATE skips the no-delete triggers on orders and
+  // their lines, and emptying them with the products keeps stock and orders
+  // in step (SPEC section 5, O3).
+  await sql`TRUNCATE order_lines, orders, products, stores, users`.execute(trx);
+  await upsertSeedRows(trx, data);
 }
 
-async function upsertSeedRows(db: Kysely<Database>, data: SeedData, now: Date): Promise<void> {
+async function upsertSeedRows(db: Kysely<Database>, data: SeedData): Promise<void> {
   // One statement per table: the database may be far away, and each round
   // trip costs more than the rows themselves.
   await db
@@ -219,55 +227,48 @@ async function upsertSeedRows(db: Kysely<Database>, data: SeedData, now: Date): 
     .execute();
 
   await db
-    .insertInto('events')
+    .insertInto('stores')
     .values(
-      data.events.map((event) => ({
-        id: event.id,
-        organizer_id: event.organizerId,
-        title: event.title,
-        description: event.description,
-        // The event's local date of now, plus startsInDays, at localTime.
-        // PostgreSQL does the time zone math, daylight saving time included.
-        starts_at: sql<Date>`(date_trunc('day', ${now}::timestamptz AT TIME ZONE ${event.timezone})
-          + make_interval(days => ${event.startsInDays}::int) + ${event.localTime}::time) AT TIME ZONE ${event.timezone}`,
-        timezone: event.timezone,
-        capacity: event.capacity,
+      seedStores(data).map((store) => ({
+        id: store.id,
+        supplier_id: store.supplierId,
+        name: store.name,
+        address: store.address,
+        lat: store.lat,
+        lng: store.lng,
       })),
     )
-    // Capacity is left alone on conflict: lowering it below the seats
-    // already taken would break the capacity CHECK.
     .onConflict((oc) =>
       oc.column('id').doUpdateSet((eb) => ({
-        title: eb.ref('excluded.title'),
-        description: eb.ref('excluded.description'),
-        starts_at: eb.ref('excluded.starts_at'),
-        timezone: eb.ref('excluded.timezone'),
-        updated_at: new Date(),
+        name: eb.ref('excluded.name'),
+        address: eb.ref('excluded.address'),
+        lat: eb.ref('excluded.lat'),
+        lng: eb.ref('excluded.lng'),
       })),
     )
     .execute();
 
+  const products = data.stores.flatMap((store) =>
+    store.products.map((product) => ({
+      id: product.id,
+      store_id: store.id,
+      name: product.name,
+      unit: product.unit,
+      price_cents: product.priceCents,
+      stock: product.stock,
+      stock_received: product.stock,
+    })),
+  );
+  if (products.length === 0) return;
   await db
-    .insertInto('delivery_slots')
-    .values(
-      data.slots.map((slot) => ({
-        id: slot.id,
-        supplier_id: slot.supplierId,
-        title: slot.title,
-        area: slot.area,
-        starts_at: sql<Date>`(date_trunc('day', ${now}::timestamptz AT TIME ZONE ${slot.timezone})
-          + make_interval(days => ${slot.startsInDays}::int) + ${slot.localTime}::time) AT TIME ZONE ${slot.timezone}`,
-        timezone: slot.timezone,
-        capacity: slot.capacity,
-      })),
-    )
-    // Capacity is left alone, as for events.
+    .insertInto('products')
+    .values(products)
+    // Stock is left alone: orders hold part of it (O3).
     .onConflict((oc) =>
       oc.column('id').doUpdateSet((eb) => ({
-        title: eb.ref('excluded.title'),
-        area: eb.ref('excluded.area'),
-        starts_at: eb.ref('excluded.starts_at'),
-        timezone: eb.ref('excluded.timezone'),
+        name: eb.ref('excluded.name'),
+        unit: eb.ref('excluded.unit'),
+        price_cents: eb.ref('excluded.price_cents'),
       })),
     )
     .execute();

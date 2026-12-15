@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { api } from '../api/client';
 import { useHealth } from '../api/queries';
 import { ProblemNotice } from '../components/ProblemNotice';
-import { supplyProof } from '../demo/people';
+import { proof } from '../demo/people';
 import { type ClaimOutcome, type DriverRace, exactlyOneDriver, runDriverRace } from './drivers';
 
 const STYLE: Record<ClaimOutcome, { label: string; tile: string; Icon: typeof CircleCheck }> = {
@@ -16,7 +16,7 @@ const STYLE: Record<ClaimOutcome, { label: string; tile: string; Icon: typeof Ci
   error: { label: 'Error', tile: 'border-warning/50 bg-warning/15 text-warning-foreground', Icon: TriangleAlert },
 };
 
-/** Panel 4: one delivery job, every proof driver taps "Take this job" at once (SPEC S4). */
+/** Panel 4: one confirmed delivery job, every proof driver taps "Take this job" at once (SPEC R4). */
 export function DriverPanel() {
   const [race, setRace] = useState<DriverRace | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,7 +28,17 @@ export function DriverPanel() {
     setRace(null);
     setError(null);
     try {
-      setRace(await runDriverRace({ api, ...supplyProof, today: () => new Date(), newId: () => crypto.randomUUID() }));
+      setRace(
+        await runDriverRace({
+          api,
+          supplier: proof.supplier,
+          storeId: proof.store.id,
+          contractor: proof.contractor,
+          drivers: proof.drivers,
+          today: () => new Date(),
+          newId: () => crypto.randomUUID(),
+        }),
+      );
     } catch (failure) {
       setError(failure);
     } finally {
@@ -41,10 +51,10 @@ export function DriverPanel() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-xl">One job, {supplyProof.drivers.length} drivers</CardTitle>
+        <CardTitle className="text-xl">One job, {proof.drivers.length} drivers</CardTitle>
         <CardDescription>
-          A contractor orders one delivery. Then {supplyProof.drivers.length} drivers try to take the job at the same
-          moment. Exactly one should get it; the order is then read back to see whose it is.
+          A contractor orders one delivery. Then {proof.drivers.length} drivers try to take the job at the same moment.
+          Exactly one should get it; the order is then read back to see whose it is.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -54,7 +64,9 @@ export function DriverPanel() {
         </Button>
         <div aria-live="polite" className="space-y-4">
           {busy && (
-            <p className="text-sm text-muted-foreground">Publishing a slot, ordering, and sending the drivers…</p>
+            <p className="text-sm text-muted-foreground">
+              Adding a product, ordering it, confirming, and sending the drivers…
+            </p>
           )}
           {error !== null && <ProblemNotice error={error} action="load" />}
           {race && (

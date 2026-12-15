@@ -1,14 +1,16 @@
 import { type Api, as, isProblem, unwrap } from '../api/client';
 import type { DemoPerson } from '../demo/people';
-import { PROOF_EVENT_START_DAYS } from './race';
+import { PROOF_JOBSITE } from './race';
 
-// The supply race (SPEC S4): one order, and every driver tries to take the
-// job at the same moment. The page records the answers and reads the order
+// The driver race (SPEC R4): one confirmed order, and every driver tries to
+// take the job at the same moment. The page records the answers and reads the order
 // back; the server decides who gets it (W1).
 
 export interface DriverRaceDeps {
   api: Api;
   supplier: DemoPerson;
+  /** The proof store, which the supplier runs. */
+  storeId: string;
   contractor: DemoPerson;
   drivers: DemoPerson[];
   today: () => Date;
@@ -26,47 +28,52 @@ export interface Claim {
 }
 
 export interface DriverRace {
-  slotId: string;
+  productId: string;
   orderId: string;
   claims: Claim[];
   /** The order as the server shows it afterwards: its status and its driver. */
   readBack: { status: string; driver: { id: string; name: string } | null } | null;
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** W3: each run publishes its own slot and places its own order, so runs never mix. */
+/** W3: each run adds its own product and places its own order, so runs never mix. */
 export async function runDriverRace(deps: DriverRaceDeps): Promise<DriverRace> {
-  const slot = await unwrap(
-    deps.api.POST('/v1/slots', {
+  const product = await unwrap(
+    deps.api.POST('/v1/stores/{id}/products', {
+      params: { path: { id: deps.storeId } },
       body: {
-        title: `Proof job ${deps.today().toISOString().slice(11, 19)} UTC`,
-        area: 'Proof page',
-        startsAt: new Date(deps.today().getTime() + PROOF_EVENT_START_DAYS * DAY_MS).toISOString(),
-        timezone: 'UTC',
-        capacity: 1,
+        name: `Proof pallet ${deps.today().toISOString().slice(11, 19)} UTC`,
+        unit: 'pallet',
+        priceCents: 0,
+        stock: 1,
       },
       ...as(deps.supplier.id),
     }),
   );
   const orderId = deps.newId();
   await unwrap(
-    deps.api.PUT('/v1/slots/{id}/orders/{orderId}', {
-      params: { path: { id: slot.id, orderId } },
-      body: { items: 'One pallet of cement', jobsite: 'Proof page, gate A' },
+    deps.api.PUT('/v1/orders/{orderId}', {
+      params: { path: { orderId } },
+      body: { storeId: deps.storeId, lines: [{ productId: product.id, quantity: 1 }], jobsite: PROOF_JOBSITE },
       ...as(deps.contractor.id),
     }),
+  );
+  // Only a confirmed order is a job (R4).
+  await unwrap(
+    deps.api.PUT('/v1/orders/{orderId}/confirmed', { params: { path: { orderId } }, ...as(deps.supplier.id) }),
   );
 
   // All claims start in this one loop, before any answer can arrive.
   const claims = await Promise.all(deps.drivers.map((driver) => claimAs(deps, orderId, driver)));
 
   const orders = await unwrap(
-    deps.api.GET('/v1/slots/{id}/orders', { params: { path: { id: slot.id } }, ...as(deps.supplier.id) }),
+    deps.api.GET('/v1/stores/{id}/orders', {
+      params: { path: { id: deps.storeId }, query: { limit: 50 } },
+      ...as(deps.supplier.id),
+    }),
   );
   const order = orders.orders.find((row) => row.id === orderId);
   return {
-    slotId: slot.id,
+    productId: product.id,
     orderId,
     claims,
     readBack: order ? { status: order.status, driver: order.driver } : null,

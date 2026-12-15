@@ -2,7 +2,7 @@
   "name": "community-events-web",
   "version": "0.1.0",
   "private": true,
-  "description": "Web client and proof page for the community events API. Holds no business rules (SPEC W1).",
+  "description": "Web client and proof page for the jobsite delivery API. Holds no business rules (SPEC W1).",
   "type": "module",
   "engines": {
     "node": ">=24"

@@ -35,43 +35,6 @@ export function useMe() {
   });
 }
 
-export function useEvents(filter: { organizer?: 'me'; scope?: 'past' } = {}) {
-  const person = usePersonKey();
-  return useQuery({
-    queryKey: [person, 'events', filter],
-    queryFn: () => unwrap(api.GET('/v1/events', { params: { query: { ...filter, limit: 50 } } })),
-    retry: retryTransient,
-  });
-}
-
-export function useEvent(id: string) {
-  const person = usePersonKey();
-  return useQuery({
-    queryKey: [person, 'event', id],
-    queryFn: () => unwrap(api.GET('/v1/events/{id}', { params: { path: { id } } })),
-    retry: retryTransient,
-  });
-}
-
-export function useAttendees(id: string, enabled = true) {
-  const person = usePersonKey();
-  return useQuery({
-    queryKey: [person, 'attendees', id],
-    queryFn: () => unwrap(api.GET('/v1/events/{id}/registrations', { params: { path: { id } } })),
-    enabled,
-    retry: retryTransient,
-  });
-}
-
-export function useMyRegistrations() {
-  const person = usePersonKey();
-  return useQuery({
-    queryKey: [person, 'my-registrations'],
-    queryFn: () => unwrap(api.GET('/v1/me/registrations', { params: { query: { limit: 50 } } })),
-    retry: retryTransient,
-  });
-}
-
 export function useUsers() {
   const person = usePersonKey();
   return useQuery({
@@ -90,62 +53,45 @@ export function useSwitchPerson() {
   };
 }
 
-/** After a write, everything this person sees may have changed: seat counts, lists, their registrations. */
+/** After a write, everything this person sees may have changed: stock, lists, order steps. */
 function useRefreshAll() {
   const client = useQueryClient();
   return () => client.invalidateQueries();
 }
 
-export function useRegister(eventId: string) {
-  const refresh = useRefreshAll();
-  return useMutation({
-    mutationFn: () => unwrap(api.PUT('/v1/events/{id}/registrations/me', { params: { path: { id: eventId } } })),
-    onSettled: refresh,
-  });
-}
+// Stores, orders and delivery jobs (SPEC section 6).
 
-export function useCancel(eventId: string) {
-  const refresh = useRefreshAll();
-  return useMutation({
-    mutationFn: () => unwrap(api.DELETE('/v1/events/{id}/registrations/me', { params: { path: { id: eventId } } })),
-    onSettled: refresh,
-  });
-}
-
-export function useCreateEvent() {
-  const refresh = useRefreshAll();
-  return useMutation({
-    mutationFn: (body: Schemas['CreateEventInput']) => unwrap(api.POST('/v1/events', { body })),
-    onSuccess: refresh,
-  });
-}
-
-export function useChangeCapacity(eventId: string) {
-  const refresh = useRefreshAll();
-  return useMutation({
-    mutationFn: (capacity: number) =>
-      unwrap(api.PATCH('/v1/events/{id}', { params: { path: { id: eventId } }, body: { capacity } })),
-    onSettled: refresh,
-  });
-}
-
-// The jobsite supply flow (SPEC section 14).
-
-export function useSlots(filter: { supplier?: 'me' } = {}) {
+export function useStores(filter: { lat?: number; lng?: number; supplier?: 'me' } = {}) {
   const person = usePersonKey();
   return useQuery({
-    queryKey: [person, 'slots', filter],
-    queryFn: () => unwrap(api.GET('/v1/slots', { params: { query: { ...filter, limit: 50 } } })),
+    queryKey: [person, 'stores', filter],
+    queryFn: () => unwrap(api.GET('/v1/stores', { params: { query: { ...filter, limit: 50 } } })),
     retry: retryTransient,
   });
 }
 
-export function useSlotOrders(slotId: string, enabled = true) {
+export function useProducts(storeId: string | null, q = '') {
   const person = usePersonKey();
   return useQuery({
-    queryKey: [person, 'slot-orders', slotId],
-    queryFn: () => unwrap(api.GET('/v1/slots/{id}/orders', { params: { path: { id: slotId } } })),
-    enabled,
+    queryKey: [person, 'products', storeId, q],
+    queryFn: () =>
+      unwrap(
+        api.GET('/v1/stores/{id}/products', {
+          params: { path: { id: storeId ?? '' }, query: { ...(q ? { q } : {}), limit: 50 } },
+        }),
+      ),
+    enabled: storeId !== null,
+    retry: retryTransient,
+  });
+}
+
+export function useStoreOrders(storeId: string | null) {
+  const person = usePersonKey();
+  return useQuery({
+    queryKey: [person, 'store-orders', storeId],
+    queryFn: () =>
+      unwrap(api.GET('/v1/stores/{id}/orders', { params: { path: { id: storeId ?? '' }, query: { limit: 50 } } })),
+    enabled: storeId !== null,
     retry: retryTransient,
   });
 }
@@ -168,23 +114,33 @@ export function useJobs() {
   });
 }
 
-export function useCreateSlot() {
+export function useCreateProduct(storeId: string) {
   const refresh = useRefreshAll();
   return useMutation({
-    mutationFn: (body: Schemas['CreateSlotInput']) => unwrap(api.POST('/v1/slots', { body })),
+    mutationFn: (body: Schemas['CreateProductInput']) =>
+      unwrap(api.POST('/v1/stores/{id}/products', { params: { path: { id: storeId } }, body })),
     onSuccess: refresh,
   });
 }
 
+export function useRestock(productId: string) {
+  const refresh = useRefreshAll();
+  return useMutation({
+    mutationFn: (quantity: number) =>
+      unwrap(api.POST('/v1/products/{id}/restock', { params: { path: { id: productId } }, body: { quantity } })),
+    onSettled: refresh,
+  });
+}
+
 /**
- * The caller names the order with its own id (S2) and sends the same id when
- * it tries again, so a retry never books a second delivery.
+ * The caller names the order with its own id (R2) and sends the same id when
+ * it tries again, so a resend never orders twice.
  */
-export function usePlaceOrder(slotId: string) {
+export function usePlaceOrder() {
   const refresh = useRefreshAll();
   return useMutation({
     mutationFn: ({ orderId, body }: { orderId: string; body: Schemas['PlaceOrderInput'] }) =>
-      unwrap(api.PUT('/v1/slots/{id}/orders/{orderId}', { params: { path: { id: slotId, orderId } }, body })),
+      unwrap(api.PUT('/v1/orders/{orderId}', { params: { path: { orderId } }, body })),
     onSettled: refresh,
   });
 }
@@ -197,18 +153,28 @@ export function useCancelOrder(orderId: string) {
   });
 }
 
-export function useClaimJob(orderId: string) {
+/** The store's answer to an order: confirmed (it becomes a job) or declined (the stock goes back). */
+export function useAnswerOrder(orderId: string) {
   const refresh = useRefreshAll();
   return useMutation({
-    mutationFn: () => unwrap(api.PUT('/v1/jobs/{orderId}/driver', { params: { path: { orderId } } })),
+    mutationFn: (answer: 'confirmed' | 'declined') =>
+      answer === 'confirmed'
+        ? unwrap(api.PUT('/v1/orders/{orderId}/confirmed', { params: { path: { orderId } } }))
+        : unwrap(api.PUT('/v1/orders/{orderId}/declined', { params: { path: { orderId } } })),
     onSettled: refresh,
   });
 }
 
-export function useMarkDelivered(orderId: string) {
+/** One step of a delivery job: take it, pick it up, deliver it. */
+export function useJobStep(orderId: string) {
   const refresh = useRefreshAll();
   return useMutation({
-    mutationFn: () => unwrap(api.PUT('/v1/jobs/{orderId}/delivered', { params: { path: { orderId } } })),
+    mutationFn: (step: 'driver' | 'picked-up' | 'delivered') => {
+      const options = { params: { path: { orderId } } };
+      if (step === 'driver') return unwrap(api.PUT('/v1/jobs/{orderId}/driver', options));
+      if (step === 'picked-up') return unwrap(api.PUT('/v1/jobs/{orderId}/picked-up', options));
+      return unwrap(api.PUT('/v1/jobs/{orderId}/delivered', options));
+    },
     onSettled: refresh,
   });
 }

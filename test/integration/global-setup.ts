@@ -103,7 +103,7 @@ export default async function setup(project: TestProject): Promise<void> {
 
   await migrate(url);
   // Start every run from empty tables. TRUNCATE does not fire the
-  // no-delete trigger on registrations.
-  await withClient(url, (client) => client.query('TRUNCATE orders, delivery_slots, registrations, events, users'));
+  // no-delete triggers on orders and their lines.
+  await withClient(url, (client) => client.query('TRUNCATE order_lines, orders, products, stores, users'));
   project.provide('databaseUrl', url);
 }

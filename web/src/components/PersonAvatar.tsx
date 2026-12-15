@@ -3,8 +3,9 @@ import { initials } from '../demo/people';
 
 // A fixed color per role, so a person looks the same everywhere.
 const ROLE_COLORS: Record<string, string> = {
-  organizer: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200',
-  attendee: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
+  contractor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200',
+  supplier: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200',
+  driver: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200',
   admin: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
 };
 

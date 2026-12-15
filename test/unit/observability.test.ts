@@ -6,7 +6,7 @@ import { createDb } from '../../src/db/client.js';
 import { DomainError, type ErrorReport } from '../../src/http/errors.js';
 import { scrubEvent } from '../../src/observability/sentry.js';
 
-// SPEC section 15. Only routes outside the /v1 identity scope are called, so
+// SPEC section 14. Only routes outside the /v1 identity scope are called, so
 // the database is never queried and need not be running.
 const db = createDb(LOCAL_DATABASE_URL);
 let app: App | undefined;
@@ -43,7 +43,7 @@ async function observedApp() {
     throw new Error('secret internal detail');
   });
   app.get('/test/full', () => {
-    throw new DomainError('EVENT_FULL', 'All 10 seats are taken.');
+    throw new DomainError('OUT_OF_STOCK', 'Only 2 boxes of Drywall screws left.');
   });
   app.post('/test/validate', { schema: { body: z.object({ capacity: z.number().int() }) } }, () => ({ ok: true }));
   await app.ready();
@@ -61,7 +61,7 @@ describe('request ids', () => {
       app.inject({ method: 'GET', url: '/test/boom/1' }),
       app.inject({ method: 'GET', url: '/v1/nope' }),
       // A malformed URL fails before routing, in Fastify's own handler.
-      app.inject({ method: 'GET', url: '/v1/events/%E0%A4%A' }),
+      app.inject({ method: 'GET', url: '/v1/stores/%E0%A4%A' }),
     ]);
 
     const ids = answers.map((res) => res.headers['x-request-id']);
@@ -138,14 +138,14 @@ describe('error reports', () => {
   it('O2 error reports leave out the request and the user', () => {
     const event = {
       message: 'boom',
-      tags: { requestId: 'r1', method: 'GET', route: '/v1/events/:id' },
+      tags: { requestId: 'r1', method: 'GET', route: '/v1/stores/:id' },
       request: { headers: { 'x-dev-user-id': '0d3c2f6e-1a1b-4c00-8a01-000000000001' }, data: '{"jobsite":"5 Main St"}' },
       user: { id: '0d3c2f6e-1a1b-4c00-8a01-000000000001', ip_address: '203.0.113.7' },
     };
 
     expect(scrubEvent(event)).toEqual({
       message: 'boom',
-      tags: { requestId: 'r1', method: 'GET', route: '/v1/events/:id' },
+      tags: { requestId: 'r1', method: 'GET', route: '/v1/stores/:id' },
     });
   });
 

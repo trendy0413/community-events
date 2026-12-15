@@ -19,52 +19,60 @@ interface Persona extends DemoPerson {
 }
 
 const GUIDE: Record<string, Pick<Persona, 'tryThis' | 'startAt'>> = {
-  'olivia@example.com': {
-    tryThis: 'Creates events, changes their capacity and sees who registered.',
-    startAt: '/organizer',
+  'carla@example.com': {
+    tryThis: 'Foreman on a garage addition. Finds the nearest yard, orders screws, follows the delivery.',
+    startAt: '/order',
   },
-  'omar@example.com': { tryThis: "Another organizer. Try to change one of Olivia's events.", startAt: '/organizer' },
-  'ana@example.com': { tryThis: 'Registers for events and cancels.', startAt: '/events' },
-  'ben@example.com': { tryThis: 'Another attendee. Race Ana for the last seat.', startAt: '/events' },
-  'ada@example.com': { tryThis: 'Sees every user and who registered. Changes nothing.', startAt: '/admin' },
-  'sam@example.com': { tryThis: 'Publishes delivery slots and sees the orders in them.', startAt: '/supply/supplier' },
-  'carla@example.com': { tryThis: 'Orders material to a jobsite, and cancels.', startAt: '/supply' },
-  'dev@example.com': { tryThis: 'Takes delivery jobs and marks them delivered.', startAt: '/supply/jobs' },
-  'dana@example.com': { tryThis: 'Another driver. Race Dev for an open job.', startAt: '/supply/jobs' },
+  'marco@example.com': {
+    tryThis: 'Another contractor, on a kitchen remodel. Race Carla for the last box.',
+    startAt: '/order',
+  },
+  'sam@example.com': {
+    tryThis: 'Runs Rivera Lumber & Supply. Confirms or declines orders, restocks.',
+    startAt: '/store',
+  },
+  'priya@example.com': {
+    tryThis: "Runs two Desert Supply stores. Try to answer one of Sam's orders.",
+    startAt: '/store',
+  },
+  'dev@example.com': { tryThis: 'Driver. Takes confirmed jobs, picks them up, delivers them.', startAt: '/jobs' },
+  'dana@example.com': { tryThis: 'Another driver. Race Dev for an open job.', startAt: '/jobs' },
+  'ada@example.com': {
+    tryThis: "Admin. Sees every user and every store's orders. Changes nothing.",
+    startAt: '/admin',
+  },
 };
 
 export const personas: Persona[] = seed.people.map((person) => ({
   ...person,
-  ...(GUIDE[person.email] ?? { tryThis: '', startAt: '/events' }),
+  ...(GUIDE[person.email] ?? { tryThis: '', startAt: '/order' }),
 }));
 
-/** Owns the events that proof runs create. */
-export const proofOrganizer: DemoPerson = seed.proofOrganizer;
+/** Proof-page machinery: its own supplier, store, crowd and drivers, kept apart from the people's own (W3). */
+export const proof: {
+  supplier: DemoPerson;
+  otherSupplier: DemoPerson;
+  contractor: DemoPerson;
+  store: { id: string };
+  crowd: DemoPerson[];
+  drivers: DemoPerson[];
+} = seed.proof;
 
-/** "Another organizer" in the permission checks. */
-export const otherProofOrganizer: DemoPerson = seed.otherProofOrganizer;
+/** Stores the proof page fills; the browse screens hide them. */
+export const proofStoreIds = new Set([seed.proof.store.id, seed.proof.otherStore.id]);
 
-/** Proof-page machinery: their events are not shown in the browse list. */
-export const proofOrganizerIds = new Set([seed.proofOrganizer.id, seed.otherProofOrganizer.id]);
-
-/** The attendees a proof run sends at an event, all at once. */
-export const crowd: DemoPerson[] = seed.crowd;
-
-/** The supply race: a supplier, a contractor, and the drivers who all try to take one job. */
-export const supplyProof: { supplier: DemoPerson; contractor: DemoPerson; drivers: DemoPerson[] } = seed.supplyProof;
+/** Sample jobsites for the order screen: the seeded orders' sites, and one more. */
+export const jobsites = [
+  ...new Map(seed.orders.map((order) => [order.jobsite.address, order.jobsite])).values(),
+  { address: '4401 E Indian School Rd, Phoenix, AZ (new build)', lat: 33.4943, lng: -111.9867 },
+];
 
 export function findPerson(id: string | null): DemoPerson | null {
   if (!id) return null;
+  const { supplier, otherSupplier, contractor, crowd, drivers } = seed.proof;
   return (
-    [
-      ...seed.people,
-      seed.proofOrganizer,
-      seed.otherProofOrganizer,
-      ...seed.crowd,
-      seed.supplyProof.supplier,
-      seed.supplyProof.contractor,
-      ...seed.supplyProof.drivers,
-    ].find((person) => person.id === id) ?? null
+    [...seed.people, supplier, otherSupplier, contractor, ...crowd, ...drivers].find((person) => person.id === id) ??
+    null
   );
 }
 

@@ -21,94 +21,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List events that have not started, soonest first (scope=past: admins, started events, newest first) */
-        get: operations["listEvents"];
-        put?: never;
-        /** Create an event (organizers). The Location header gives its URL. */
-        post: operations["createEvent"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/events/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get one event, also a past one, with seats left and your own registration */
-        get: operations["getEvent"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Change an event's capacity (its organizer; not below the people registered) */
-        patch: operations["changeEventCapacity"];
-        trace?: never;
-    };
-    "/v1/events/{id}/registrations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List who registered (the event's organizer and admins) */
-        get: operations["listEventRegistrations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/events/{id}/registrations/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Register for an event (201 new, 200 already registered) */
-        put: operations["registerForEvent"];
-        post?: never;
-        /** Cancel your registration (204, also when there was none) */
-        delete: operations["cancelRegistration"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/me/registrations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Your registrations, active and cancelled, newest first (attendees) */
-        get: operations["listMyRegistrations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/me": {
         parameters: {
             query?: never;
@@ -143,33 +55,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/slots": {
+    "/v1/stores": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List delivery slots that have not started, soonest first (supplier=me: your own) */
-        get: operations["listSlots"];
-        put?: never;
-        /** Publish a delivery slot (suppliers). The Location header gives its URL. */
-        post: operations["createSlot"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/slots/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get one delivery slot, with the deliveries left */
-        get: operations["getSlot"];
+        /** List stores: nearest first with lat and lng (the jobsite), supplier=me for your own */
+        get: operations["listStores"];
         put?: never;
         post?: never;
         delete?: never;
@@ -178,15 +72,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/slots/{id}/orders": {
+    "/v1/stores/{id}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** List a slot's orders (its supplier and admins) */
-        get: operations["listSlotOrders"];
+        /** Get one store */
+        get: operations["getStore"];
         put?: never;
         post?: never;
         delete?: never;
@@ -195,7 +89,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/slots/{id}/orders/{orderId}": {
+    "/v1/stores/{id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search a store's catalog by name, with the stock on the shelf */
+        get: operations["listProducts"];
+        put?: never;
+        /** Add a product to your store's catalog (its supplier). The Location header gives its URL. */
+        post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products/{id}/restock": {
         parameters: {
             query?: never;
             header?: never;
@@ -203,9 +115,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Order a delivery in a slot under your own order id (201 new, 200 the same order again) */
-        put: operations["placeOrder"];
-        post?: never;
+        put?: never;
+        /** Put more of a product on the shelf (its store's supplier) */
+        post: operations["restockProduct"];
         delete?: never;
         options?: never;
         head?: never;
@@ -220,9 +132,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /** Order items from a store to your jobsite, under your own order id (201 new, 200 the same order again) */
+        put: operations["placeOrder"];
         post?: never;
-        /** Cancel your order (204, also when already cancelled) */
+        /** Cancel your order until a driver takes it (204, also when already cancelled) */
         delete: operations["cancelOrder"];
         options?: never;
         head?: never;
@@ -246,6 +159,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stores/{id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A store's incoming orders, newest first (its supplier and admins) */
+        get: operations["listStoreOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{orderId}/confirmed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Confirm an order: the items are being got ready and drivers can take the job (its store's supplier) */
+        put: operations["confirmOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{orderId}/declined": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Decline an order the store cannot fill; its stock goes back on the shelf (its store's supplier) */
+        put: operations["declineOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/jobs": {
         parameters: {
             query?: never;
@@ -253,7 +217,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Delivery jobs nobody has taken, and yours (drivers) */
+        /** Confirmed deliveries nobody has taken, and yours (drivers) */
         get: operations["listJobs"];
         put?: never;
         post?: never;
@@ -271,8 +235,25 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Take a delivery job (drivers). Exactly one driver gets it; taking it again is fine. */
+        /** Take a delivery job. Exactly one driver gets it; taking it again is fine. */
         put: operations["claimJob"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/jobs/{orderId}/picked-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark your job picked up at the store */
+        put: operations["pickUpJob"];
         post?: never;
         delete?: never;
         options?: never;
@@ -288,7 +269,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Mark your delivery job delivered (the driver who took it) */
+        /** Mark your job delivered at the jobsite */
         put: operations["markJobDelivered"];
         post?: never;
         delete?: never;
@@ -301,63 +282,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        AttendeeList: {
-            registrations: {
-                /** Format: uuid */
-                id: string;
-                attendee: {
-                    /** Format: uuid */
-                    id: string;
-                    name: string;
-                };
-                /** Format: date-time */
-                registeredAt: string;
-            }[];
-        };
-        ChangeCapacityInput: {
-            capacity: number;
-        };
-        CreateEventInput: {
-            title: string;
-            description?: string | null;
-            /** Format: date-time */
-            startsAt: string;
-            timezone: string;
-            capacity: number;
-        };
-        CreateSlotInput: {
-            title: string;
-            area: string;
-            /** Format: date-time */
-            startsAt: string;
-            timezone: string;
-            capacity: number;
-        };
-        Event: {
-            /** Format: uuid */
-            id: string;
-            title: string;
-            description: string | null;
-            /** Format: date-time */
-            startsAt: string;
-            timezone: string;
-            capacity: number;
-            registeredCount: number;
-            seatsLeft: number;
-            organizer: {
-                /** Format: uuid */
-                id: string;
-                name: string;
-            };
-            myRegistration: {
-                /** Format: uuid */
-                id: string;
-                /** @constant */
-                status: "active";
-            } | null;
-        };
-        EventList: {
-            events: components["schemas"]["Event"][];
+        CreateProductInput: {
+            name: string;
+            unit: string;
+            priceCents: number;
+            stock: number;
         };
         Health: {
             /** @enum {string} */
@@ -370,24 +299,28 @@ export interface components {
         Job: {
             /** Format: uuid */
             id: string;
-            slot: {
+            /** @enum {string} */
+            status: "placed" | "confirmed" | "claimed" | "picked_up" | "delivered" | "cancelled" | "declined";
+            store: {
                 /** Format: uuid */
                 id: string;
-                title: string;
-                area: string;
-                /** Format: date-time */
-                startsAt: string;
-                timezone: string;
-                supplier: {
-                    /** Format: uuid */
-                    id: string;
-                    name: string;
-                };
+                name: string;
+                address: string;
             };
-            items: string;
-            jobsite: string;
-            /** @enum {string} */
-            status: "booked" | "claimed" | "delivered" | "cancelled";
+            jobsite: {
+                address: string;
+                lat: number;
+                lng: number;
+            };
+            lines: {
+                /** Format: uuid */
+                productId: string;
+                name: string;
+                unit: string;
+                quantity: number;
+                unitPriceCents: number;
+            }[];
+            deliveryFeeCents: number;
             driver: {
                 /** Format: uuid */
                 id: string;
@@ -398,49 +331,43 @@ export interface components {
             open: components["schemas"]["Job"][];
             mine: components["schemas"]["Job"][];
         };
-        MyOrders: {
-            orders: components["schemas"]["Order"][];
-        };
-        MyRegistrations: {
-            registrations: {
-                /** Format: uuid */
-                id: string;
-                /** @enum {string} */
-                status: "active" | "cancelled";
-                /** Format: date-time */
-                createdAt: string;
-                cancelledAt: string | null;
-                event: {
-                    /** Format: uuid */
-                    id: string;
-                    title: string;
-                    /** Format: date-time */
-                    startsAt: string;
-                    timezone: string;
-                };
-            }[];
+        JobsiteInput: {
+            address: string;
+            lat: number;
+            lng: number;
         };
         Order: {
             /** Format: uuid */
             id: string;
-            slot: {
+            /** @enum {string} */
+            status: "placed" | "confirmed" | "claimed" | "picked_up" | "delivered" | "cancelled" | "declined";
+            store: {
                 /** Format: uuid */
                 id: string;
-                title: string;
-                area: string;
-                /** Format: date-time */
-                startsAt: string;
-                timezone: string;
-                supplier: {
-                    /** Format: uuid */
-                    id: string;
-                    name: string;
-                };
+                name: string;
+                address: string;
             };
-            items: string;
-            jobsite: string;
-            /** @enum {string} */
-            status: "booked" | "claimed" | "delivered" | "cancelled";
+            contractor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            jobsite: {
+                address: string;
+                lat: number;
+                lng: number;
+            };
+            lines: {
+                /** Format: uuid */
+                productId: string;
+                name: string;
+                unit: string;
+                quantity: number;
+                unitPriceCents: number;
+            }[];
+            itemsCents: number;
+            deliveryFeeCents: number;
+            totalCents: number;
             driver: {
                 /** Format: uuid */
                 id: string;
@@ -449,9 +376,18 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        OrderList: {
+            orders: components["schemas"]["Order"][];
+        };
         PlaceOrderInput: {
-            items: string;
-            jobsite: string;
+            /** Format: uuid */
+            storeId: string;
+            lines: {
+                /** Format: uuid */
+                productId: string;
+                quantity: number;
+            }[];
+            jobsite: components["schemas"]["JobsiteInput"];
         };
         /** @description Error in the problem+json shape (SPEC section 7) */
         Problem: {
@@ -460,74 +396,52 @@ export interface components {
             title: string;
             status: number;
             /** @enum {string} */
-            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "EVENT_FULL" | "EVENT_STARTED" | "CAPACITY_BELOW_REGISTERED" | "SLOT_FULL" | "SLOT_STARTED" | "ORDER_ID_IN_USE" | "ORDER_CLAIMED" | "JOB_TAKEN" | "JOB_NOT_OPEN" | "INTERNAL_ERROR";
+            code: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "OUT_OF_STOCK" | "ORDER_ID_IN_USE" | "ORDER_CLAIMED" | "ORDER_NOT_PLACED" | "JOB_TAKEN" | "JOB_NOT_OPEN" | "JOB_NOT_PICKED_UP" | "INTERNAL_ERROR";
             detail: string;
             errors?: {
                 field: string;
                 message: string;
             }[];
         };
-        Registration: {
+        Product: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
-            eventId: string;
-            /** Format: uuid */
-            attendeeId: string;
-            /** @enum {string} */
-            status: "active" | "cancelled";
-            /** Format: date-time */
-            createdAt: string;
-            cancelledAt: string | null;
+            storeId: string;
+            name: string;
+            unit: string;
+            priceCents: number;
+            stock: number;
         };
-        Slot: {
+        ProductList: {
+            products: components["schemas"]["Product"][];
+        };
+        RestockInput: {
+            quantity: number;
+        };
+        Store: {
             /** Format: uuid */
             id: string;
-            title: string;
-            area: string;
-            /** Format: date-time */
-            startsAt: string;
-            timezone: string;
-            capacity: number;
-            bookedCount: number;
-            deliveriesLeft: number;
+            name: string;
+            address: string;
+            lat: number;
+            lng: number;
+            distanceKm: number | null;
             supplier: {
                 /** Format: uuid */
                 id: string;
                 name: string;
             };
         };
-        SlotList: {
-            slots: components["schemas"]["Slot"][];
-        };
-        SlotOrders: {
-            orders: {
-                /** Format: uuid */
-                id: string;
-                contractor: {
-                    /** Format: uuid */
-                    id: string;
-                    name: string;
-                };
-                items: string;
-                jobsite: string;
-                /** @enum {string} */
-                status: "booked" | "claimed" | "delivered" | "cancelled";
-                driver: {
-                    /** Format: uuid */
-                    id: string;
-                    name: string;
-                } | null;
-                /** Format: date-time */
-                createdAt: string;
-            }[];
+        StoreList: {
+            stores: components["schemas"]["Store"][];
         };
         User: {
             /** Format: uuid */
             id: string;
             name: string;
             email: string;
-            roles: ("organizer" | "attendee" | "admin" | "supplier" | "contractor" | "driver")[];
+            roles: ("contractor" | "supplier" | "driver" | "admin")[];
         };
     };
     responses: never;
@@ -563,550 +477,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
-                };
-            };
-        };
-    };
-    listEvents: {
-        parameters: {
-            query?: {
-                organizer?: "me";
-                scope?: "past";
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventList"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    createEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateEventInput"];
-            };
-        };
-        responses: {
-            /** @description Default Response */
-            201: {
-                headers: {
-                    /** @description Path of the new event, for example /v1/events/{id} */
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Event"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Event"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    changeEventCapacity: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeCapacityInput"];
-            };
-        };
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Event"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    listEventRegistrations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AttendeeList"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    registerForEvent: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Registration"];
-                };
-            };
-            /** @description Default Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Registration"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    cancelRegistration: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Cancelled, or nothing to cancel */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    listMyRegistrations: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Default Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MyRegistrations"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -1198,9 +568,11 @@ export interface operations {
             };
         };
     };
-    listSlots: {
+    listStores: {
         parameters: {
             query?: {
+                lat?: number;
+                lng?: number;
                 supplier?: "me";
                 limit?: number;
             };
@@ -1216,7 +588,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlotList"];
+                    "application/json": components["schemas"]["StoreList"];
                 };
             };
             /** @description Error (SPEC section 7). Clients switch on `code`. */
@@ -1257,69 +629,7 @@ export interface operations {
             };
         };
     };
-    createSlot: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateSlotInput"];
-            };
-        };
-        responses: {
-            /** @description Default Response */
-            201: {
-                headers: {
-                    /** @description Path of the new slot, for example /v1/slots/{id} */
-                    Location?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Slot"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Error (SPEC section 7). Clients switch on `code`. */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    getSlot: {
+    getStore: {
         parameters: {
             query?: never;
             header?: never;
@@ -1336,7 +646,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Slot"];
+                    "application/json": components["schemas"]["Store"];
                 };
             };
             /** @description Error (SPEC section 7). Clients switch on `code`. */
@@ -1386,9 +696,12 @@ export interface operations {
             };
         };
     };
-    listSlotOrders: {
+    listProducts: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                limit?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -1403,7 +716,151 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SlotOrders"];
+                    "application/json": components["schemas"]["ProductList"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProductInput"];
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            201: {
+                headers: {
+                    /** @description Path of the new product, for example /v1/products/{id} */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restockProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestockInput"];
+            };
+        };
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
                 };
             };
             /** @description Error (SPEC section 7). Clients switch on `code`. */
@@ -1458,7 +915,6 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
                 orderId: string;
             };
             cookie?: never;
@@ -1634,7 +1090,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MyOrders"];
+                    "application/json": components["schemas"]["OrderList"];
                 };
             };
             /** @description Error (SPEC section 7). Clients switch on `code`. */
@@ -1657,6 +1113,227 @@ export interface operations {
             };
             /** @description Error (SPEC section 7). Clients switch on `code`. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listStoreOrders: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderList"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirmOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    declineOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1798,6 +1475,82 @@ export interface operations {
             };
         };
     };
+    pickUpJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Default Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     markJobDelivered: {
         parameters: {
             query?: never;
@@ -1847,6 +1600,15 @@ export interface operations {
             };
             /** @description Error (SPEC section 7). Clients switch on `code`. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Error (SPEC section 7). Clients switch on `code`. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
