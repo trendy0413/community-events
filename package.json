@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "On-demand jobsite supply delivery API (Fastify + PostgreSQL): stock and driver jobs stay correct under concurrent requests.",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=24"
