@@ -29,7 +29,7 @@ npm run openapi                 # after an API contract change: regenerates src/
 
 ```text
 src/api/       client.ts (typed client, identity header), problems.ts (error text), queries.ts (TanStack Query hooks)
-src/demo/      the seeded demo people, read from ../seed/personas.json
+src/demo/      the seeded demo people, read from ../seed/personas.json (handles only; people.ts makes names and emails as the server does)
 src/pages/     one file per screen; pages/delivery/ holds the order, store and driver screens
 src/proof/     the proof page and its logic (tested in *.test.ts)
 src/components/        app shell and shared pieces; ui/ is generated

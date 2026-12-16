@@ -1,7 +1,28 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadSeedData, seedPeople, seedStores } from '../../src/db/seed.js';
+import { loadSeedData, nameFromHandle, seedPeople, seedStores } from '../../src/db/seed.js';
 
 describe('seed data', () => {
+  it('keeps names and email addresses out of the seed file, which stores a handle per person', () => {
+    const raw = readFileSync(path.resolve(import.meta.dirname, '../../seed/personas.json'), 'utf8');
+
+    expect(raw).not.toContain('@');
+    expect(raw).not.toMatch(/"email"\s*:/);
+    expect(seedPeople(loadSeedData()).length).toBe(70);
+  });
+
+  it('makes each name and email from the handle, as the demo always showed them', () => {
+    expect(nameFromHandle('contractor-a')).toBe('Contractor A');
+    expect(nameFromHandle('proof-supplier2')).toBe('Proof supplier 2');
+    expect(nameFromHandle('proof-contractor')).toBe('Proof contractor');
+    expect(nameFromHandle('crew01')).toBe('Crew 01');
+    expect(nameFromHandle('admin')).toBe('Admin');
+    const people = seedPeople(loadSeedData());
+    expect(people.find((p) => p.email === 'driver-b@example.com')?.name).toBe('Driver B');
+    expect(people.find((p) => p.email === 'crew50@example.com')?.name).toBe('Crew 50');
+  });
+
   it('W5 seed data holds only @example.com people', () => {
     const people = seedPeople(loadSeedData());
 

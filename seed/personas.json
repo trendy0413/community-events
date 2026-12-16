@@ -2,56 +2,49 @@
   "people": [
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000009",
-      "name": "Contractor A",
-      "email": "contractor-a@example.com",
+      "handle": "contractor-a",
       "roles": [
         "contractor"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000014",
-      "name": "Contractor B",
-      "email": "contractor-b@example.com",
+      "handle": "contractor-b",
       "roles": [
         "contractor"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000008",
-      "name": "Supplier A",
-      "email": "supplier-a@example.com",
+      "handle": "supplier-a",
       "roles": [
         "supplier"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000012",
-      "name": "Supplier B",
-      "email": "supplier-b@example.com",
+      "handle": "supplier-b",
       "roles": [
         "supplier"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000010",
-      "name": "Driver A",
-      "email": "driver-a@example.com",
+      "handle": "driver-a",
       "roles": [
         "driver"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000011",
-      "name": "Driver B",
-      "email": "driver-b@example.com",
+      "handle": "driver-b",
       "roles": [
         "driver"
       ]
     },
     {
       "id": "0d3c2f6e-1a1b-4c00-8a01-000000000005",
-      "name": "Admin",
-      "email": "admin@example.com",
+      "handle": "admin",
       "roles": [
         "admin"
       ]
@@ -312,24 +305,21 @@
   "proof": {
     "supplier": {
       "id": "0d3c2f6e-1a1b-4c00-8a04-000000000001",
-      "name": "Proof supplier",
-      "email": "proof-supplier@example.com",
+      "handle": "proof-supplier",
       "roles": [
         "supplier"
       ]
     },
     "otherSupplier": {
       "id": "0d3c2f6e-1a1b-4c00-8a04-000000000003",
-      "name": "Proof supplier 2",
-      "email": "proof-supplier2@example.com",
+      "handle": "proof-supplier2",
       "roles": [
         "supplier"
       ]
     },
     "contractor": {
       "id": "0d3c2f6e-1a1b-4c00-8a04-000000000002",
-      "name": "Proof contractor",
-      "email": "proof-contractor@example.com",
+      "handle": "proof-contractor",
       "roles": [
         "contractor"
       ]
@@ -353,400 +343,350 @@
     "crowd": [
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000001",
-        "name": "Crew 01",
-        "email": "crew01@example.com",
+        "handle": "crew01",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000002",
-        "name": "Crew 02",
-        "email": "crew02@example.com",
+        "handle": "crew02",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000003",
-        "name": "Crew 03",
-        "email": "crew03@example.com",
+        "handle": "crew03",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000004",
-        "name": "Crew 04",
-        "email": "crew04@example.com",
+        "handle": "crew04",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000005",
-        "name": "Crew 05",
-        "email": "crew05@example.com",
+        "handle": "crew05",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000006",
-        "name": "Crew 06",
-        "email": "crew06@example.com",
+        "handle": "crew06",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000007",
-        "name": "Crew 07",
-        "email": "crew07@example.com",
+        "handle": "crew07",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000008",
-        "name": "Crew 08",
-        "email": "crew08@example.com",
+        "handle": "crew08",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000009",
-        "name": "Crew 09",
-        "email": "crew09@example.com",
+        "handle": "crew09",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000010",
-        "name": "Crew 10",
-        "email": "crew10@example.com",
+        "handle": "crew10",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000011",
-        "name": "Crew 11",
-        "email": "crew11@example.com",
+        "handle": "crew11",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000012",
-        "name": "Crew 12",
-        "email": "crew12@example.com",
+        "handle": "crew12",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000013",
-        "name": "Crew 13",
-        "email": "crew13@example.com",
+        "handle": "crew13",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000014",
-        "name": "Crew 14",
-        "email": "crew14@example.com",
+        "handle": "crew14",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000015",
-        "name": "Crew 15",
-        "email": "crew15@example.com",
+        "handle": "crew15",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000016",
-        "name": "Crew 16",
-        "email": "crew16@example.com",
+        "handle": "crew16",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000017",
-        "name": "Crew 17",
-        "email": "crew17@example.com",
+        "handle": "crew17",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000018",
-        "name": "Crew 18",
-        "email": "crew18@example.com",
+        "handle": "crew18",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000019",
-        "name": "Crew 19",
-        "email": "crew19@example.com",
+        "handle": "crew19",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000020",
-        "name": "Crew 20",
-        "email": "crew20@example.com",
+        "handle": "crew20",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000021",
-        "name": "Crew 21",
-        "email": "crew21@example.com",
+        "handle": "crew21",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000022",
-        "name": "Crew 22",
-        "email": "crew22@example.com",
+        "handle": "crew22",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000023",
-        "name": "Crew 23",
-        "email": "crew23@example.com",
+        "handle": "crew23",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000024",
-        "name": "Crew 24",
-        "email": "crew24@example.com",
+        "handle": "crew24",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000025",
-        "name": "Crew 25",
-        "email": "crew25@example.com",
+        "handle": "crew25",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000026",
-        "name": "Crew 26",
-        "email": "crew26@example.com",
+        "handle": "crew26",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000027",
-        "name": "Crew 27",
-        "email": "crew27@example.com",
+        "handle": "crew27",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000028",
-        "name": "Crew 28",
-        "email": "crew28@example.com",
+        "handle": "crew28",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000029",
-        "name": "Crew 29",
-        "email": "crew29@example.com",
+        "handle": "crew29",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000030",
-        "name": "Crew 30",
-        "email": "crew30@example.com",
+        "handle": "crew30",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000031",
-        "name": "Crew 31",
-        "email": "crew31@example.com",
+        "handle": "crew31",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000032",
-        "name": "Crew 32",
-        "email": "crew32@example.com",
+        "handle": "crew32",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000033",
-        "name": "Crew 33",
-        "email": "crew33@example.com",
+        "handle": "crew33",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000034",
-        "name": "Crew 34",
-        "email": "crew34@example.com",
+        "handle": "crew34",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000035",
-        "name": "Crew 35",
-        "email": "crew35@example.com",
+        "handle": "crew35",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000036",
-        "name": "Crew 36",
-        "email": "crew36@example.com",
+        "handle": "crew36",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000037",
-        "name": "Crew 37",
-        "email": "crew37@example.com",
+        "handle": "crew37",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000038",
-        "name": "Crew 38",
-        "email": "crew38@example.com",
+        "handle": "crew38",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000039",
-        "name": "Crew 39",
-        "email": "crew39@example.com",
+        "handle": "crew39",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000040",
-        "name": "Crew 40",
-        "email": "crew40@example.com",
+        "handle": "crew40",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000041",
-        "name": "Crew 41",
-        "email": "crew41@example.com",
+        "handle": "crew41",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000042",
-        "name": "Crew 42",
-        "email": "crew42@example.com",
+        "handle": "crew42",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000043",
-        "name": "Crew 43",
-        "email": "crew43@example.com",
+        "handle": "crew43",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000044",
-        "name": "Crew 44",
-        "email": "crew44@example.com",
+        "handle": "crew44",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000045",
-        "name": "Crew 45",
-        "email": "crew45@example.com",
+        "handle": "crew45",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000046",
-        "name": "Crew 46",
-        "email": "crew46@example.com",
+        "handle": "crew46",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000047",
-        "name": "Crew 47",
-        "email": "crew47@example.com",
+        "handle": "crew47",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000048",
-        "name": "Crew 48",
-        "email": "crew48@example.com",
+        "handle": "crew48",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000049",
-        "name": "Crew 49",
-        "email": "crew49@example.com",
+        "handle": "crew49",
         "roles": [
           "contractor"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a02-000000000050",
-        "name": "Crew 50",
-        "email": "crew50@example.com",
+        "handle": "crew50",
         "roles": [
           "contractor"
         ]
@@ -755,80 +695,70 @@
     "drivers": [
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000001",
-        "name": "Driver 01",
-        "email": "driver01@example.com",
+        "handle": "driver01",
         "roles": [
           "driver"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000002",
-        "name": "Driver 02",
-        "email": "driver02@example.com",
+        "handle": "driver02",
         "roles": [
           "driver"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000003",
-        "name": "Driver 03",
-        "email": "driver03@example.com",
+        "handle": "driver03",
         "roles": [
           "driver"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000004",
-        "name": "Driver 04",
-        "email": "driver04@example.com",
+        "handle": "driver04",
         "roles": [
           "driver"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000005",
-        "name": "Driver 05",
-        "email": "driver05@example.com",
+        "handle": "driver05",
         "roles": [
           "driver"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000006",
-        "name": "Driver 06",
-        "email": "driver06@example.com",
+        "handle": "driver06",
         "roles": [
           "driver"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000007",
-        "name": "Driver 07",
-        "email": "driver07@example.com",
+        "handle": "driver07",
         "roles": [
           "driver"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000008",
-        "name": "Driver 08",
-        "email": "driver08@example.com",
+        "handle": "driver08",
         "roles": [
           "driver"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000009",
-        "name": "Driver 09",
-        "email": "driver09@example.com",
+        "handle": "driver09",
         "roles": [
           "driver"
         ]
       },
       {
         "id": "0d3c2f6e-1a1b-4c00-8a05-000000000010",
-        "name": "Driver 10",
-        "email": "driver10@example.com",
+        "handle": "driver10",
         "roles": [
           "driver"
         ]

@@ -43,7 +43,26 @@ const GUIDE: Record<string, Pick<Persona, 'tryThis' | 'startAt'>> = {
   },
 };
 
-export const personas: Persona[] = seed.people.map((person) => ({
+/**
+ * The seed file stores only a handle per person, never a name or an email.
+ * The server's seed loader makes the name and the @example.com email from it
+ * the same way, so the demo shows exactly the people the server seeded.
+ */
+function fromSeed({ id, handle, roles }: { id: string; handle: string; roles: string[] }): DemoPerson {
+  const name = handle
+    .split('-')
+    .flatMap((part) => part.match(/[a-z]+|[0-9]+/g) ?? [])
+    .map((word, index) => {
+      if (word.length === 1) return word.toUpperCase();
+      return index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+    })
+    .join(' ');
+  return { id, name, email: `${handle}@example.com`, roles };
+}
+
+const people = seed.people.map(fromSeed);
+
+export const personas: Persona[] = people.map((person) => ({
   ...person,
   ...(GUIDE[person.email] ?? { tryThis: '', startAt: '/order' }),
 }));
@@ -56,7 +75,14 @@ export const proof: {
   store: { id: string };
   crowd: DemoPerson[];
   drivers: DemoPerson[];
-} = seed.proof;
+} = {
+  supplier: fromSeed(seed.proof.supplier),
+  otherSupplier: fromSeed(seed.proof.otherSupplier),
+  contractor: fromSeed(seed.proof.contractor),
+  store: seed.proof.store,
+  crowd: seed.proof.crowd.map(fromSeed),
+  drivers: seed.proof.drivers.map(fromSeed),
+};
 
 /** Stores the proof page fills; the browse screens hide them. */
 export const proofStoreIds = new Set([seed.proof.store.id, seed.proof.otherStore.id]);
@@ -69,10 +95,9 @@ export const jobsites = [
 
 export function findPerson(id: string | null): DemoPerson | null {
   if (!id) return null;
-  const { supplier, otherSupplier, contractor, crowd, drivers } = seed.proof;
+  const { supplier, otherSupplier, contractor, crowd, drivers } = proof;
   return (
-    [...seed.people, supplier, otherSupplier, contractor, ...crowd, ...drivers].find((person) => person.id === id) ??
-    null
+    [...people, supplier, otherSupplier, contractor, ...crowd, ...drivers].find((person) => person.id === id) ?? null
   );
 }
 

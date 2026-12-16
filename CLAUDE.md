@@ -39,7 +39,7 @@ src/http/app.ts          buildApp(): plugins, routes, error handler (used by tes
 src/server.ts            starts the server; also the entry file Vercel detects
 src/config.ts            reads and checks environment variables
 src/db/                  pg pool and Kysely instance, table types, migration runner, seed
-seed/personas.json       fixed fake demo people, stores, orders and the proof crowd
+seed/personas.json       fixed fake demo stores, orders, the proof crowd and people by handle only (src/db/seed.ts makes their names and @example.com emails)
 src/auth/devAuth.ts      dev identity stub (X-Dev-User-Id header)
 src/auth/policy.ts       can(actor, action, resource), deny by default
 src/http/errors.ts       domain errors -> application/problem+json

@@ -8,12 +8,31 @@ import { ROLES, type Database } from './schema.js';
 
 const SEED_FILE = path.resolve(import.meta.dirname, '../../seed/personas.json');
 
-const Person = z.object({
-  id: z.uuid(),
-  name: z.string().min(1),
-  email: z.email(),
-  roles: z.array(z.enum(ROLES)).min(1),
-});
+/**
+ * A demo person. The seed file stores only a handle such as "contractor-a",
+ * never a name or an email address, so it is not a list of people's details.
+ * The name and the @example.com email (W5) are made from the handle here.
+ * web/src/demo/people.ts makes them the same way.
+ */
+const Person = z
+  .object({
+    id: z.uuid(),
+    handle: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    roles: z.array(z.enum(ROLES)).min(1),
+  })
+  .transform(({ id, handle, roles }) => ({ id, name: nameFromHandle(handle), email: `${handle}@example.com`, roles }));
+
+/** "contractor-a" is "Contractor A", "proof-supplier2" is "Proof supplier 2", "crew01" is "Crew 01". */
+export function nameFromHandle(handle: string): string {
+  return handle
+    .split('-')
+    .flatMap((part) => part.match(/[a-z]+|[0-9]+/g) ?? [])
+    .map((word, index) => {
+      if (word.length === 1) return word.toUpperCase();
+      return index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word;
+    })
+    .join(' ');
+}
 
 const StoreBase = z.object({
   id: z.uuid(),
