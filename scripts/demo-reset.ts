@@ -1,6 +1,6 @@
 // Wipes the demo database and seeds it again (SPEC W5). Applies migrations
 // first, so it also sets up a new, empty database. It refuses to wipe a
-// database that holds people outside seed/personas.json.
+// database that holds people outside seed/demo.json.
 import { loadConfig } from '../src/config.js';
 import { createDb } from '../src/db/client.js';
 import { migrate } from '../src/db/migrate.js';

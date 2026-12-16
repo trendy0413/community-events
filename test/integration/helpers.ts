@@ -75,7 +75,7 @@ export async function createShelf(db: Db, stock = 10): Promise<{ supplierId: str
   return { supplierId, storeId, productId: await createProduct(db, storeId, { stock }) };
 }
 
-export const JOBSITE = { address: 'N 24th St, Phoenix, AZ', lat: 33.4842, lng: -112.0302 };
+export const JOBSITE = { address: 'Demo jobsite, garage addition', lat: 33.48, lng: -112.03 };
 
 /** An order body for one product. */
 export function orderOf(storeId: string, productId: string, quantity = 1) {

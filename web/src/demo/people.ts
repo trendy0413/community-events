@@ -1,4 +1,4 @@
-import seed from '../../../seed/personas.json';
+import seed from '../../../seed/demo.json';
 
 // The demo's fake people (SPEC section 9, W5), read from the same seed file
 // the server is seeded from, so the ids always match. What each person may
@@ -44,11 +44,12 @@ const GUIDE: Record<string, Pick<Persona, 'tryThis' | 'startAt'>> = {
 };
 
 /**
- * The seed file stores only a handle per person, never a name or an email.
- * The server's seed loader makes the name and the @example.com email from it
- * the same way, so the demo shows exactly the people the server seeded.
+ * The seed file holds ids only, never a name or an email. The server's seed
+ * loader gives each id a handle from where it sits in the file and makes the
+ * name and the @example.com email from it. This does the same, so the demo
+ * shows exactly the people the server seeded.
  */
-function fromSeed({ id, handle, roles }: { id: string; handle: string; roles: string[] }): DemoPerson {
+function account(id: string, handle: string, role: string): DemoPerson {
   const name = handle
     .split('-')
     .flatMap((part) => part.match(/[a-z]+|[0-9]+/g) ?? [])
@@ -57,10 +58,27 @@ function fromSeed({ id, handle, roles }: { id: string; handle: string; roles: st
       return index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word;
     })
     .join(' ');
-  return { id, name, email: `${handle}@example.com`, roles };
+  return { id, name, email: `${handle}@example.com`, roles: [role] };
 }
 
-const people = seed.people.map(fromSeed);
+/** "contractor-a", "contractor-b" and so on, or just "admin" when a role has one id. */
+function lettered(role: string, ids: string[]): DemoPerson[] {
+  return ids.map((id, index) => {
+    const handle = ids.length === 1 ? role : `${role}-${String.fromCharCode(97 + index)}`;
+    return account(id, handle, role);
+  });
+}
+
+/** A numbered group such as crew01 to crew50. Each id is the prefix and the number in 12 digits. */
+function numbered(group: { idPrefix: string; count: number }, handle: string, role: string): DemoPerson[] {
+  return Array.from({ length: group.count }, (_, index) => {
+    const n = String(index + 1);
+    return account(`${group.idPrefix}${n.padStart(12, '0')}`, `${handle}${n.padStart(2, '0')}`, role);
+  });
+}
+
+const ROLES = ['contractor', 'supplier', 'driver', 'admin'] as const;
+const people = ROLES.flatMap((role) => lettered(role, seed.accounts[role]));
 
 export const personas: Persona[] = people.map((person) => ({
   ...person,
@@ -76,12 +94,12 @@ export const proof: {
   crowd: DemoPerson[];
   drivers: DemoPerson[];
 } = {
-  supplier: fromSeed(seed.proof.supplier),
-  otherSupplier: fromSeed(seed.proof.otherSupplier),
-  contractor: fromSeed(seed.proof.contractor),
+  supplier: account(seed.proof.supplier, 'proof-supplier', 'supplier'),
+  otherSupplier: account(seed.proof.otherSupplier, 'proof-supplier2', 'supplier'),
+  contractor: account(seed.proof.contractor, 'proof-contractor', 'contractor'),
   store: seed.proof.store,
-  crowd: seed.proof.crowd.map(fromSeed),
-  drivers: seed.proof.drivers.map(fromSeed),
+  crowd: numbered(seed.proof.crowd, 'crew', 'contractor'),
+  drivers: numbered(seed.proof.drivers, 'driver', 'driver'),
 };
 
 /** Stores the proof page fills; the browse screens hide them. */
@@ -90,7 +108,7 @@ export const proofStoreIds = new Set([seed.proof.store.id, seed.proof.otherStore
 /** Sample jobsites for the order screen: the seeded orders' sites, and one more. */
 export const jobsites = [
   ...new Map(seed.orders.map((order) => [order.jobsite.address, order.jobsite])).values(),
-  { address: 'E Indian School Rd, Phoenix, AZ (new build)', lat: 33.4943, lng: -111.9867 },
+  { address: 'Demo jobsite, new build', lat: 33.49, lng: -111.99 },
 ];
 
 export function findPerson(id: string | null): DemoPerson | null {

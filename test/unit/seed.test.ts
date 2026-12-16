@@ -4,21 +4,38 @@ import { describe, expect, it } from 'vitest';
 import { loadSeedData, nameFromHandle, seedPeople, seedStores } from '../../src/db/seed.js';
 
 describe('seed data', () => {
-  it('keeps names and email addresses out of the seed file, which stores a handle per person', () => {
-    const raw = readFileSync(path.resolve(import.meta.dirname, '../../seed/personas.json'), 'utf8');
+  it('keeps names, handles, email addresses and street addresses out of the seed file, which holds ids only', () => {
+    const raw = readFileSync(path.resolve(import.meta.dirname, '../../seed/demo.json'), 'utf8');
 
     expect(raw).not.toContain('@');
-    expect(raw).not.toMatch(/"email"\s*:/);
+    expect(raw).not.toMatch(/"(email|handle|phone)"\s*:/);
+    expect(raw).not.toMatch(/\b(St|Rd|Ave|Dr|Blvd|Ln|Way)\b|, [A-Z]{2}"/);
     expect(seedPeople(loadSeedData()).length).toBe(70);
   });
 
-  it('makes each name and email from the handle, as the demo always showed them', () => {
+  it('makes each name and email from where the id sits in the seed file, as the demo always showed them', () => {
     expect(nameFromHandle('contractor-a')).toBe('Contractor A');
     expect(nameFromHandle('proof-supplier2')).toBe('Proof supplier 2');
     expect(nameFromHandle('proof-contractor')).toBe('Proof contractor');
     expect(nameFromHandle('crew01')).toBe('Crew 01');
     expect(nameFromHandle('admin')).toBe('Admin');
-    const people = seedPeople(loadSeedData());
+
+    const data = loadSeedData();
+    expect(data.accounts.map((person) => person.email)).toEqual([
+      'contractor-a@example.com',
+      'contractor-b@example.com',
+      'supplier-a@example.com',
+      'supplier-b@example.com',
+      'driver-a@example.com',
+      'driver-b@example.com',
+      'admin@example.com',
+    ]);
+    expect(data.accounts.find((p) => p.email === 'admin@example.com')?.id).toBe('0d3c2f6e-1a1b-4c00-8a01-000000000005');
+    expect(data.proof.otherSupplier.email).toBe('proof-supplier2@example.com');
+    expect(data.proof.crowd.at(0)?.id).toBe('0d3c2f6e-1a1b-4c00-8a02-000000000001');
+    expect(data.proof.crowd.at(-1)?.email).toBe('crew50@example.com');
+    expect(data.proof.drivers.at(-1)?.id).toBe('0d3c2f6e-1a1b-4c00-8a05-000000000010');
+    const people = seedPeople(data);
     expect(people.find((p) => p.email === 'driver-b@example.com')?.name).toBe('Driver B');
     expect(people.find((p) => p.email === 'crew50@example.com')?.name).toBe('Crew 50');
   });

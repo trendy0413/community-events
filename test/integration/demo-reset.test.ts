@@ -29,7 +29,7 @@ describe('demo reset', () => {
     const stranger = await createUser(db);
     await placeOrder(db, randomUUID(), stranger, orderOf(storeId, productId));
 
-    await expect(resetDemo(db)).rejects.toThrow('not in seed/personas.json');
+    await expect(resetDemo(db)).rejects.toThrow('not in seed/demo.json');
 
     const kept = await db.selectFrom('users').select('id').where('id', '=', stranger).executeTakeFirst();
     expect(kept).toEqual({ id: stranger });

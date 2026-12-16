@@ -6,7 +6,7 @@ import { loadSeedData } from '../src/db/seed.js';
 
 const base = (process.env.SMOKE_URL ?? 'http://127.0.0.1:3000').replace(/\/$/, '');
 const seed = loadSeedData();
-const people = seed.people;
+const people = seed.accounts;
 // The proof page's stores start empty; each proof run adds its own product.
 const seededStores = new Set(seed.stores.map((store) => store.id));
 const idOf = (email: string) => {

@@ -4,23 +4,54 @@ import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { cancelOrder, claim, confirmOrder, declineOrder, markDelivered, pickUp, placeOrder } from '../modules/orders/service.js';
 import type { Db } from './client.js';
-import { ROLES, type Database } from './schema.js';
+import { ROLES, type Database, type Role } from './schema.js';
 
-const SEED_FILE = path.resolve(import.meta.dirname, '../../seed/personas.json');
+const SEED_FILE = path.resolve(import.meta.dirname, '../../seed/demo.json');
+
+/** A demo person, as the users table holds them. */
+const Person = z.object({
+  id: z.uuid(),
+  name: z.string().min(1),
+  email: z.email(),
+  roles: z.array(z.enum(ROLES)).min(1),
+});
 
 /**
- * A demo person. The seed file stores only a handle such as "contractor-a",
- * never a name or an email address, so it is not a list of people's details.
- * The name and the @example.com email (W5) are made from the handle here.
- * web/src/demo/people.ts makes them the same way.
+ * The seed file holds ids only, never a name or an email address. Each
+ * person's handle comes from where their id sits in the file
+ * ("contractor-a", "proof-supplier", "crew01"), and the name and the
+ * @example.com email (W5) come from the handle. web/src/demo/people.ts
+ * makes them the same way.
  */
-const Person = z
-  .object({
-    id: z.uuid(),
-    handle: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
-    roles: z.array(z.enum(ROLES)).min(1),
-  })
-  .transform(({ id, handle, roles }) => ({ id, name: nameFromHandle(handle), email: `${handle}@example.com`, roles }));
+function account(id: string, handle: string, role: Role): z.infer<typeof Person> {
+  return { id, name: nameFromHandle(handle), email: `${handle}@example.com`, roles: [role] };
+}
+
+const Ids = z.array(z.uuid()).max(26);
+
+/** Ids by role. Handles are "contractor-a", "contractor-b" and so on, or just "admin" when a role has one id. */
+const Accounts = z
+  .object({ contractor: Ids, supplier: Ids, driver: Ids, admin: Ids })
+  .transform((accounts) =>
+    ROLES.flatMap((role) =>
+      accounts[role].map((id, index, ids) =>
+        account(id, ids.length === 1 ? role : `${role}-${String.fromCharCode(97 + index)}`, role),
+      ),
+    ),
+  );
+
+/** A numbered group such as crew01 to crew50. Each id is the prefix and the number in 12 digits. */
+function numbered(handle: string, role: Role, least = 1) {
+  return z
+    .object({ idPrefix: z.string(), count: z.number().int().min(least).max(99) })
+    .transform(({ idPrefix, count }) =>
+      Array.from({ length: count }, (_, index) => {
+        const n = String(index + 1);
+        return account(`${idPrefix}${n.padStart(12, '0')}`, `${handle}${n.padStart(2, '0')}`, role);
+      }),
+    )
+    .pipe(z.array(Person));
+}
 
 /** "contractor-a" is "Contractor A", "proof-supplier2" is "Proof supplier 2", "crew01" is "Crew 01". */
 export function nameFromHandle(handle: string): string {
@@ -57,7 +88,7 @@ const Step = z.enum(['placed', 'confirmed', 'claimed', 'picked_up', 'delivered',
 const SeedSchema = z
   .object({
     /** The people a visitor can switch between. */
-    people: z.array(Person),
+    accounts: Accounts,
     stores: z.array(StoreBase.extend({ products: z.array(Product) })),
     orders: z.array(
       z.object({
@@ -73,16 +104,16 @@ const SeedSchema = z
     ),
     /** Proof-page machinery: kept apart from the people's own stores and orders (W3). */
     proof: z.object({
-      supplier: Person,
+      supplier: z.uuid().transform((id) => account(id, 'proof-supplier', 'supplier')),
       /** "Another supplier" in the proof page's permission checks. */
-      otherSupplier: Person,
+      otherSupplier: z.uuid().transform((id) => account(id, 'proof-supplier2', 'supplier')),
       /** Places the order that the drivers race for. */
-      contractor: Person,
+      contractor: z.uuid().transform((id) => account(id, 'proof-contractor', 'contractor')),
       store: StoreBase,
       otherStore: StoreBase,
       /** Contractors who all order the last boxes at once. */
-      crowd: z.array(Person),
-      drivers: z.array(Person).min(2),
+      crowd: numbered('crew', 'contractor'),
+      drivers: numbered('driver', 'driver', 2),
     }),
   })
   .superRefine((data, ctx) => {
@@ -114,9 +145,9 @@ export function loadSeedData(): SeedData {
 }
 
 /** Every user in the seed file. */
-export function seedPeople(data: SeedData): SeedData['people'] {
+export function seedPeople(data: SeedData): SeedData['accounts'] {
   const { supplier, otherSupplier, contractor, crowd, drivers } = data.proof;
-  return [...data.people, supplier, otherSupplier, contractor, ...crowd, ...drivers];
+  return [...data.accounts, supplier, otherSupplier, contractor, ...crowd, ...drivers];
 }
 
 /** Every store in the seed file, the proof stores included (with no products). */
@@ -221,7 +252,7 @@ async function wipeAndSeed(trx: Kysely<Database>, data: SeedData): Promise<void>
     .limit(1)
     .executeTakeFirst();
   if (stranger) {
-    throw new Error('demo reset: this database has users that are not in seed/personas.json, so it is not wiped');
+    throw new Error('demo reset: this database has users that are not in seed/demo.json, so it is not wiped');
   }
   // All tables at once: TRUNCATE skips the no-delete triggers on orders and
   // their lines, and emptying them with the products keeps stock and orders

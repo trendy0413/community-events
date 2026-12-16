@@ -20,8 +20,8 @@ describe('place order body', () => {
     const body = PlaceOrderBody.parse({
       storeId: '5b1c0e2a-7b3d-4e00-9b05-000000000001',
       lines: [{ productId: '5b1c0e2a-7b3d-4e00-9b11-000000000001', quantity: 2 }],
-      jobsite: { address: '  N 24th St  ', lat: 33.48, lng: -112.03 },
+      jobsite: { address: '  Demo jobsite  ', lat: 33.48, lng: -112.03 },
     });
-    expect(body.jobsite.address).toBe('N 24th St');
+    expect(body.jobsite.address).toBe('Demo jobsite');
   });
 });
