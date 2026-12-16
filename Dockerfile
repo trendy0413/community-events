@@ -13,7 +13,6 @@ COPY tsconfig.json ./
 COPY src ./src
 COPY scripts ./scripts
 COPY migrations ./migrations
-COPY seed ./seed
 
 # The dev identity stub lets anyone who reaches the port act as any user, so
 # docker-compose.yml publishes the port on the host's loopback only.

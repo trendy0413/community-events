@@ -1,19 +1,35 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DEMO_DATA } from '../../src/db/demo-data.js';
 import { loadSeedData, nameFromHandle, seedPeople, seedStores } from '../../src/db/seed.js';
+import * as web from '../../web/src/demo/data.js';
 
 describe('seed data', () => {
-  it('keeps names, handles, email addresses and street addresses out of the seed file, which holds ids only', () => {
-    const raw = readFileSync(path.resolve(import.meta.dirname, '../../seed/demo.json'), 'utf8');
+  it('keeps names, handles, email addresses and street addresses out of the demo data, which holds people as ids', () => {
+    const raw = JSON.stringify(DEMO_DATA);
 
     expect(raw).not.toContain('@');
-    expect(raw).not.toMatch(/"(email|handle|phone)"\s*:/);
+    expect(raw).not.toMatch(/"(email|handle|phone|roles)":/);
     expect(raw).not.toMatch(/\b(St|Rd|Ave|Dr|Blvd|Ln|Way)\b|, [A-Z]{2}"/);
     expect(seedPeople(loadSeedData()).length).toBe(70);
   });
 
-  it('makes each name and email from where the id sits in the seed file, as the demo always showed them', () => {
+  it('gives the web client the same ids and jobsites as the API demo data', () => {
+    const { supplier, otherSupplier, contractor, crowd, drivers, store, otherStore } = DEMO_DATA.proof;
+
+    expect(web.demoAccounts).toEqual(DEMO_DATA.accounts);
+    expect(web.proofIds).toEqual({
+      supplier,
+      otherSupplier,
+      contractor,
+      crowd,
+      drivers,
+      store: store.id,
+      otherStore: otherStore.id,
+    });
+    for (const order of DEMO_DATA.orders) expect(web.jobsites).toContainEqual(order.jobsite);
+  });
+
+  it('makes each name and email from where the id sits in the demo data, as the demo always showed them', () => {
     expect(nameFromHandle('contractor-a')).toBe('Contractor A');
     expect(nameFromHandle('proof-supplier2')).toBe('Proof supplier 2');
     expect(nameFromHandle('proof-contractor')).toBe('Proof contractor');

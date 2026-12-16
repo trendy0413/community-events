@@ -1,8 +1,10 @@
-import seed from '../../../seed/demo.json';
+import { demoAccounts, proofIds } from './data';
 
-// The demo's fake people (SPEC section 9, W5), read from the same seed file
-// the server is seeded from, so the ids always match. What each person may
-// do is decided by the server; the text here only describes it (W2).
+export { jobsites } from './data';
+
+// The demo's fake people (SPEC section 9, W5), from the same ids the server
+// is seeded with (data.ts, checked by a unit test). What each person may do
+// is decided by the server; the text here only describes it (W2).
 
 export interface DemoPerson {
   id: string;
@@ -44,10 +46,10 @@ const GUIDE: Record<string, Pick<Persona, 'tryThis' | 'startAt'>> = {
 };
 
 /**
- * The seed file holds ids only, never a name or an email. The server's seed
- * loader gives each id a handle from where it sits in the file and makes the
- * name and the @example.com email from it. This does the same, so the demo
- * shows exactly the people the server seeded.
+ * The demo data holds ids only, never a name or an email. The server's seed
+ * loader gives each id a handle from where it sits and makes the name and
+ * the @example.com email from it. This does the same, so the demo shows
+ * exactly the people the server seeded.
  */
 function account(id: string, handle: string, role: string): DemoPerson {
   const name = handle
@@ -78,7 +80,7 @@ function numbered(group: { idPrefix: string; count: number }, handle: string, ro
 }
 
 const ROLES = ['contractor', 'supplier', 'driver', 'admin'] as const;
-const people = ROLES.flatMap((role) => lettered(role, seed.accounts[role]));
+const people = ROLES.flatMap((role) => lettered(role, demoAccounts[role]));
 
 export const personas: Persona[] = people.map((person) => ({
   ...person,
@@ -94,22 +96,16 @@ export const proof: {
   crowd: DemoPerson[];
   drivers: DemoPerson[];
 } = {
-  supplier: account(seed.proof.supplier, 'proof-supplier', 'supplier'),
-  otherSupplier: account(seed.proof.otherSupplier, 'proof-supplier2', 'supplier'),
-  contractor: account(seed.proof.contractor, 'proof-contractor', 'contractor'),
-  store: seed.proof.store,
-  crowd: numbered(seed.proof.crowd, 'crew', 'contractor'),
-  drivers: numbered(seed.proof.drivers, 'driver', 'driver'),
+  supplier: account(proofIds.supplier, 'proof-supplier', 'supplier'),
+  otherSupplier: account(proofIds.otherSupplier, 'proof-supplier2', 'supplier'),
+  contractor: account(proofIds.contractor, 'proof-contractor', 'contractor'),
+  store: { id: proofIds.store },
+  crowd: numbered(proofIds.crowd, 'crew', 'contractor'),
+  drivers: numbered(proofIds.drivers, 'driver', 'driver'),
 };
 
 /** Stores the proof page fills; the browse screens hide them. */
-export const proofStoreIds = new Set([seed.proof.store.id, seed.proof.otherStore.id]);
-
-/** Sample jobsites for the order screen: the seeded orders' sites, and one more. */
-export const jobsites = [
-  ...new Map(seed.orders.map((order) => [order.jobsite.address, order.jobsite])).values(),
-  { address: 'Demo jobsite, new build', lat: 33.49, lng: -111.99 },
-];
+export const proofStoreIds = new Set([proofIds.store, proofIds.otherStore]);
 
 export function findPerson(id: string | null): DemoPerson | null {
   if (!id) return null;

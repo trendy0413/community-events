@@ -46,7 +46,7 @@ Then open http://localhost:8080 (web client) or http://localhost:3000/docs (Swag
 npm install
 npm run db:up      # PostgreSQL 16 in Docker on localhost:15432
 npm run migrate    # create the tables
-npm run seed       # demo people, stores, catalogs and orders from seed/demo.json
+npm run seed       # demo people, stores, catalogs and orders from src/db/demo-data.ts
 npm run dev        # API on http://localhost:3000, Swagger UI on http://localhost:3000/docs
 ```
 

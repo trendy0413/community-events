@@ -1,12 +1,9 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { type Kysely, sql } from 'kysely';
 import { z } from 'zod';
 import { cancelOrder, claim, confirmOrder, declineOrder, markDelivered, pickUp, placeOrder } from '../modules/orders/service.js';
 import type { Db } from './client.js';
+import { DEMO_DATA } from './demo-data.js';
 import { ROLES, type Database, type Role } from './schema.js';
-
-const SEED_FILE = path.resolve(import.meta.dirname, '../../seed/demo.json');
 
 /** A demo person, as the users table holds them. */
 const Person = z.object({
@@ -17,8 +14,8 @@ const Person = z.object({
 });
 
 /**
- * The seed file holds ids only, never a name or an email address. Each
- * person's handle comes from where their id sits in the file
+ * The demo data (demo-data.ts) holds people as ids only, never a name or an
+ * email address. Each person's handle comes from where their id sits
  * ("contractor-a", "proof-supplier", "crew01"), and the name and the
  * @example.com email (W5) come from the handle. web/src/demo/people.ts
  * makes them the same way.
@@ -141,16 +138,16 @@ const SeedSchema = z
 export type SeedData = z.infer<typeof SeedSchema>;
 
 export function loadSeedData(): SeedData {
-  return SeedSchema.parse(JSON.parse(readFileSync(SEED_FILE, 'utf8')));
+  return SeedSchema.parse(DEMO_DATA);
 }
 
-/** Every user in the seed file. */
+/** Every user in the demo data. */
 export function seedPeople(data: SeedData): SeedData['accounts'] {
   const { supplier, otherSupplier, contractor, crowd, drivers } = data.proof;
   return [...data.accounts, supplier, otherSupplier, contractor, ...crowd, ...drivers];
 }
 
-/** Every store in the seed file, the proof stores included (with no products). */
+/** Every store in the demo data, the proof stores included (with no products). */
 export function seedStores(data: SeedData): z.infer<typeof StoreBase>[] {
   const stores = data.stores.map((store) => ({
     id: store.id,
@@ -189,7 +186,7 @@ export interface ResetResult {
 /**
  * Empties the demo database and seeds it again, then places each seeded
  * order and takes it to its step through the order service. Refuses to run
- * when the database holds a user who is not in the seed file: the demo has
+ * when the database holds a user who is not in the demo data: the demo has
  * no sign-up, so such a user means this is not a demo database.
  *
  * The orders are placed after the wipe has committed. If that step fails,
@@ -252,7 +249,7 @@ async function wipeAndSeed(trx: Kysely<Database>, data: SeedData): Promise<void>
     .limit(1)
     .executeTakeFirst();
   if (stranger) {
-    throw new Error('demo reset: this database has users that are not in seed/demo.json, so it is not wiped');
+    throw new Error('demo reset: this database has users that are not in the demo data, so it is not wiped');
   }
   // All tables at once: TRUNCATE skips the no-delete triggers on orders and
   // their lines, and emptying them with the products keeps stock and orders
