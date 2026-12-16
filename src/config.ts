@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 // Matches docker-compose.yml: a local database reached over loopback, with no password.
-export const LOCAL_DATABASE_URL = 'postgres://community_events@localhost:15432/community_events';
+export const LOCAL_DATABASE_URL = 'postgres://localhost:15432/community_events?user=community_events';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 

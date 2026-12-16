@@ -170,9 +170,9 @@ describe('error reports', () => {
     expect(loadConfig({}).sentry).toBeUndefined();
     expect(loadConfig({ SENTRY_DSN: '' }).sentry).toBeUndefined();
     expect(
-      loadConfig({ SENTRY_DSN: 'https://public@sentry.example.com/1', SENTRY_ENVIRONMENT: 'demo', VERCEL_GIT_COMMIT_SHA: 'abc' })
+      loadConfig({ SENTRY_DSN: 'https://sentry.example.com/1', SENTRY_ENVIRONMENT: 'demo', VERCEL_GIT_COMMIT_SHA: 'abc' })
         .sentry,
-    ).toEqual({ dsn: 'https://public@sentry.example.com/1', environment: 'demo', release: 'abc' });
+    ).toEqual({ dsn: 'https://sentry.example.com/1', environment: 'demo', release: 'abc' });
     expect(() => loadConfig({ SENTRY_DSN: 'not a url' })).toThrow(/SENTRY_DSN/);
   });
 });

@@ -52,7 +52,7 @@ describe('health', () => {
 
   it('answers 503 when the database refuses connections', async () => {
     // Nothing listens on port 1, so the connection is refused.
-    const deadDb = createDb('postgres://nobody@127.0.0.1:1/none');
+    const deadDb = createDb('postgres://127.0.0.1:1/none');
     const deadApp = await buildApp({ db: deadDb, authMode: 'dev-stub', logLevel: 'silent' });
     try {
       const res = await deadApp.inject({ method: 'GET', url: '/v1/health' });
@@ -74,7 +74,7 @@ describe('health', () => {
       server.listen(0, '127.0.0.1', resolve);
     });
     const { port } = server.address() as AddressInfo;
-    const hungDb = createDb(`postgres://nobody@127.0.0.1:${String(port)}/none`);
+    const hungDb = createDb(`postgres://127.0.0.1:${String(port)}/none`);
     const hungApp = await buildApp({ db: hungDb, authMode: 'dev-stub', logLevel: 'silent' });
     try {
       const startedAt = Date.now();

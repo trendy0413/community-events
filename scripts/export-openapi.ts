@@ -13,7 +13,7 @@ const OUT_NAME = 'openapi/openapi.json';
 
 async function generate(): Promise<string> {
   // Building the app opens no database connection, so this URL is never used.
-  const db = createDb('postgres://unused@127.0.0.1:1/unused');
+  const db = createDb('postgres://127.0.0.1:1/unused');
   const app = await buildApp({ db, authMode: 'dev-stub', logLevel: 'silent' });
   try {
     await app.ready();

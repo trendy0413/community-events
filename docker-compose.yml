@@ -6,7 +6,7 @@
 # runs the dev identity stub. The database needs no password for the same
 # reason; only this machine can reach it.
 
-x-database-url: &database-url postgres://community_events@db:5432/community_events
+x-database-url: &database-url postgres://db:5432/community_events?user=community_events
 
 services:
   db:
